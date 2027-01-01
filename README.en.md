@@ -17,8 +17,6 @@
   <img src="docs/screenshot-main-dark.png" width="300" alt="Main window · dark">
 </p>
 
-<p align="center"><sub>The switch on each card disconnects / reconnects; disconnected displays stay in the list, dimmed. Closing the window keeps the app in the background — press <kbd>⌘</kbd><kbd>Q</kbd> to quit.</sub></p>
-
 ## Install
 
 ```bash

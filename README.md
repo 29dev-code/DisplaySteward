@@ -17,8 +17,6 @@
   <img src="docs/screenshot-main-dark.png" width="300" alt="主窗口 · 深色">
 </p>
 
-<p align="center"><sub>卡片开关即断开 / 重连，已断开的屏幕灰显保留；关窗后驻留后台，<kbd>⌘</kbd><kbd>Q</kbd> 退出。</sub></p>
-
 ## 安装
 
 ```bash
