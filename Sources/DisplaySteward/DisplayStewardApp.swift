@@ -2,7 +2,8 @@ import AppKit
 import DisplayStewardCore
 import SwiftUI
 
-@main
+/// Menu bar app. Started from `DisplayStewardEntry.main()` so that the same
+/// binary can also serve as the `--watchdog` helper process.
 struct DisplayStewardApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var model = AppModel.shared

@@ -564,10 +564,10 @@ final class AppModel: ObservableObject {
         watchdogToken = token
         service.stateStore.mutate { $0.watchdogToken = token }
 
-        guard let executable = Bundle.main.executableURL?
-            .deletingLastPathComponent()
-            .appendingPathComponent("steward"),
-            FileManager.default.isExecutableFile(atPath: executable.path) else {
+        // The same executable doubles as the watchdog: `--watchdog <token>` makes
+        // it block on stdin without starting AppKit/SwiftUI. It inherits `-psn_…`
+        // style arguments from LaunchServices, so the flag is looked up by name.
+        guard let executable = Bundle.main.executableURL else {
             service.stateStore.mutate { state in
                 if state.watchdogToken == token { state.watchdogToken = nil }
             }
@@ -577,7 +577,7 @@ final class AppModel: ObservableObject {
 
         let process = Process()
         process.executableURL = executable
-        process.arguments = ["watchdog", "--token", token]
+        process.arguments = ["--watchdog", token]
         let pipe = Pipe()
         process.standardInput = pipe
         process.standardOutput = FileHandle.nullDevice

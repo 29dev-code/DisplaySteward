@@ -72,5 +72,4 @@ ditto "$MNT/$APP.app" "/Applications/$APP.app"
 xattr -dr com.apple.quarantine "/Applications/$APP.app" 2>/dev/null || true
 
 echo "==> 完成。启动后图标会出现在菜单栏（不在程序坞）"
-echo "    命令行工具：\"/Applications/$APP.app/Contents/MacOS/steward\" help"
 open -a "/Applications/$APP.app"

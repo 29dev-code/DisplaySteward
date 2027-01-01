@@ -24,7 +24,7 @@ DisplaySteward 做的是「软断开」：用 CoreGraphics 的会话级显示配
 - **自动规则** —— 接入外接屏时自动断开内建屏；外接屏全拔掉时自动恢复内建屏；睡眠唤醒后重新应用当前场景。
 - **全局快捷键** —— 默认 <kbd>⌃</kbd><kbd>⌥</kbd><kbd>⌘</kbd><kbd>B</kbd> / <kbd>E</kbd> / <kbd>R</kbd>，可在设置里重录，无需辅助功能权限。
 - **不会黑屏** —— 最后一块亮着的屏幕不可断开；退出、强退、崩溃都会自动恢复。
-- **命令行 `steward`** —— 列表、开关、主屏、分辨率、场景全都有，脚本和终端里同样好用。
+- **纯界面操作** —— 所有功能都在菜单栏面板和设置窗口里点选完成，不需要打开终端。
 
 ## 预览
 
@@ -47,10 +47,7 @@ curl -fsSL https://cdn.jsdelivr.net/gh/29dev-code/DisplaySteward@main/scripts/in
 open ~/Library/Caches/DisplaySteward/DisplaySteward.app
 ```
 
-构建产物放在 `~/Library/Caches/DisplaySteward/`（Spotlight 不索引，避免出现两份 App）：
-
-- `DisplaySteward.app` —— 菜单栏应用，内嵌 `steward` 命令行工具；
-- `steward` —— 独立的命令行副本，方便加进 `PATH`。
+构建产物在 `~/Library/Caches/DisplaySteward/DisplaySteward.app`（Spotlight 不索引，避免出现两份 App），整个 App 只有一个可执行文件。
 
 要把 App 放进 `/Applications` 才能使用「登录时启动」（需要系统登记登录项）。运行测试：
 
@@ -82,45 +79,6 @@ DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer swift test --disable-sa
 
 在 设置 → 全局快捷键 里点一下按键再按新的组合即可重录；<kbd>Delete</kbd> 清除，<kbd>Esc</kbd> 取消。若组合已被系统或其他应用占用，该行会提示注册失败。
 
-### 命令行 `steward`
-
-```text
-steward list [--json]                 列出所有已知显示屏（含已断开的）
-steward status                        连接状态、当前场景与主屏
-steward on <目标> / off <目标>        连接 / 断开
-steward off-builtin / on-builtin      断开 / 重连内建显示屏
-steward off-except-main               断开除主屏外的全部显示屏
-steward on-all                        恢复全部已断开的显示屏
-steward main <目标>                   将指定显示屏设为主屏
-steward modes <目标> [--all]          列出可选的分辨率 / 刷新率
-steward mode <目标> <宽>x<高>[@刷新率] [--hidpi|--native]
-                                      切换分辨率与刷新率
-steward preset [list]                 列出场景预设
-steward preset <名称>                 应用场景：only-external | extend | restore
-```
-
-目标写法：`builtin`（内建）、`external`（外接，仅当只有一块外接屏时可用于单屏命令）、`main`（当前主屏）、`all`（仅用于 `on`）或数字形式的显示屏 ID。
-
-几个例子：
-
-```bash
-steward list                          # ● [1] Built-in Retina Display（内建）…
-steward preset only-external          # 断开内建屏，只留外接
-steward mode external 1920x1080@60    # 外接屏切到 1080p@60（默认优先 HiDPI）
-steward mode external 3840x2160@60 --native
-steward main external                 # 把外接屏设为主屏
-steward preset restore                # 全部恢复
-steward preset extend                 # 双屏扩展（取消镜像，内建屏在左）
-```
-
-想直接敲 `steward` 的话，做个链接即可：
-
-```bash
-sudo ln -sf "/Applications/DisplaySteward.app/Contents/MacOS/steward" /usr/local/bin/steward
-```
-
-`list --json` 会输出机器可读的数组，适合配合脚本或快捷指令。
-
 ## 自动规则
 
 在 设置 → 自动化 中控制：
@@ -131,15 +89,15 @@ sudo ln -sf "/Applications/DisplaySteward.app/Contents/MacOS/steward" /usr/local
 | 外接屏全部断开时恢复内建屏 | 开 | 外接屏全被拔掉后，重新点亮内建屏 |
 | 睡眠唤醒后重新应用场景 | 开 | 唤醒后重新应用最近一次的场景（如「仅外接屏」），必要时重试 |
 
-在面板、快捷键或命令行里手动做的操作（比如手动把内建屏接回来）不会再次触发「自动断开」。
+在面板或快捷键里手动做的操作（比如手动把内建屏接回来）不会再次触发「自动断开」。
 
 ## 安全保护
 
-- **最后一块亮着的屏不可断开** —— 菜单里的开关会置灰并提示，命令行会报错「最后一块亮着的屏幕不可断开」。
+- **最后一块亮着的屏不可断开** —— 最后一块亮着的屏幕的开关会置灰并给出提示，点不动。
 - **退出即恢复** —— 正常退出（面板右上角的电源按钮）会把本 App 断开的屏幕全部接回来。
-- **崩溃 / 强退看门狗** —— App 启动时会拉起一个 `steward watchdog` 子进程并持有它的管道；App 无论怎么消失（崩溃、`kill -9`、强制退出），子进程读到管道关闭后立即把屏幕恢复并清理状态。
+- **崩溃 / 强退看门狗** —— App 启动时会用同一个可执行文件再拉起一个带 `--watchdog` 参数的自身进程（不显示界面）并持有它的管道；App 无论怎么消失（崩溃、`kill -9`、强制退出），这个子进程读到管道关闭后立即把屏幕恢复并清理状态。
 - **无亮屏自愈** —— 一旦检测到没有任何亮着的屏幕，自动点亮内建屏（不行再试被断开的屏和其他屏），并重试几次。
-- **状态文件** —— 被断开的屏幕、当前场景、屏幕名称缓存都写在 `~/Library/Application Support/DisplaySteward/state.json`（可用环境变量 `DISPLAYSTEWARD_STATE_FILE` 覆盖），App、CLI 与看门狗共享。
+- **状态文件** —— 被断开的屏幕、当前场景、屏幕名称缓存都写在 `~/Library/Application Support/DisplaySteward/state.json`（可用环境变量 `DISPLAYSTEWARD_STATE_FILE` 覆盖），菜单栏应用与看门狗子进程共享。
 
 ## 已知限制
 
@@ -151,9 +109,8 @@ sudo ln -sf "/Applications/DisplaySteward.app/Contents/MacOS/steward" /usr/local
 
 ## 开发
 
-- `Sources/DisplayStewardCore` —— 共享核心：显示服务（枚举、断开/重连、主屏、模式、场景）、模式目录、状态存储、私有接口桥；
-- `Sources/DisplaySteward` —— 菜单栏应用（SwiftUI `MenuBarExtra` + AppKit 弹层菜单、Carbon 热键、登录项、看门狗）；
-- `Sources/steward` —— 命令行工具；
+- `Sources/DisplayStewardCore` —— 核心：显示服务（枚举、断开/重连、主屏、模式、场景）、模式目录、状态存储、私有接口桥、看门狗逻辑；
+- `Sources/DisplaySteward` —— 菜单栏应用（SwiftUI `MenuBarExtra` + AppKit 弹层菜单、Carbon 热键、登录项）。App 包里只有一个可执行文件：正常启动是菜单栏应用，带 `--watchdog <令牌>` 参数启动时充当崩溃看门狗子进程；
 - `Tools/make_icon.swift` —— 生成 `icon.png` 与 `Resources/AppIcon.icns`；
 - `Tests/DisplayStewardCoreTests` —— 单元测试。
 

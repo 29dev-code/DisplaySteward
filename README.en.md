@@ -24,7 +24,7 @@ DisplaySteward does a **soft disconnect**: a session-level CoreGraphics display 
 - **Automation rules** — disconnect the built-in display when an external one arrives; restore it when every external display is unplugged; re-apply the current scene after wake.
 - **Global hot keys** — defaults <kbd>⌃</kbd><kbd>⌥</kbd><kbd>⌘</kbd><kbd>B</kbd> / <kbd>E</kbd> / <kbd>R</kbd>, re-recordable in Settings, no Accessibility permission needed.
 - **Never a black screen** — the last lit display cannot be disconnected; quitting, force-quitting or crashing all restore it.
-- **`steward` CLI** — list, on/off, main display, resolution, presets; scriptable and SSH-friendly.
+- **Menu bar only** — everything is done from the panel and Settings; no terminal required.
 
 ## Preview
 
@@ -47,10 +47,7 @@ Or build from source (needs full Xcode; `build.sh` points at `/Applications/Xcod
 open ~/Library/Caches/DisplaySteward/DisplaySteward.app
 ```
 
-Build output lands in `~/Library/Caches/DisplaySteward/` (not indexed by Spotlight, so there are never two copies):
-
-- `DisplaySteward.app` — menu bar app with `steward` embedded;
-- `steward` — standalone CLI copy for your `PATH`.
+Build output is `~/Library/Caches/DisplaySteward/DisplaySteward.app` (not indexed by Spotlight, so there are never two copies); the app bundle holds a single executable.
 
 Move the app to `/Applications` to use "Launch at login" (macOS registers login items for installed apps). Run tests:
 
@@ -80,42 +77,6 @@ Disconnected displays stay in the list (dimmed) and can be switched back on at a
 
 Click a shortcut in Settings → Global Hot Keys and press the new combination; <kbd>Delete</kbd> clears, <kbd>Esc</kbd> cancels. If a combination is taken, the row reports a registration failure.
 
-### `steward` CLI
-
-```text
-steward list [--json]                 list every known display (including disconnected)
-steward status                        connection state, active scene and main display
-steward on <target> / off <target>    connect / disconnect
-steward off-builtin / on-builtin      disconnect / reconnect the built-in display
-steward off-except-main               disconnect every display except the main one
-steward on-all                        restore all disconnected displays
-steward main <target>                 make the target the main display
-steward modes <target> [--all]        list resolutions / refresh rates
-steward mode <target> <W>x<H>[@Hz] [--hidpi|--native]
-                                      switch resolution and refresh rate
-steward preset [list]                 list scene presets
-steward preset <name>                 apply: only-external | extend | restore
-```
-
-Targets: `builtin`, `external` (only when exactly one external is present), `main`, `all` (for `on` only), or a numeric display ID.
-
-```bash
-steward list
-steward preset only-external
-steward mode external 1920x1080@60      # HiDPI preferred by default
-steward mode external 3840x2160@60 --native
-steward main external
-steward preset restore
-```
-
-Optional symlink so you can type `steward` directly:
-
-```bash
-sudo ln -sf "/Applications/DisplaySteward.app/Contents/MacOS/steward" /usr/local/bin/steward
-```
-
-`list --json` prints a machine-readable array for scripts.
-
 ## Automation
 
 | Toggle (Settings → Automation) | Default | Behaviour |
@@ -124,15 +85,15 @@ sudo ln -sf "/Applications/DisplaySteward.app/Contents/MacOS/steward" /usr/local
 | Restore built-in when all externals disconnect | On | Lights the built-in display again once every external display is gone |
 | Re-apply scene after sleep/wake | On | Re-applies the last scene (e.g. Only external) after wake, with retries |
 
-Manual actions (panel, hot keys, CLI) are respected and do not re-trigger "auto disconnect".
+Manual actions (panel or hot keys) are respected and do not re-trigger "auto disconnect".
 
 ## Safety
 
-- **Last lit display is protected** — the switch is disabled with a hint; the CLI reports an error.
+- **Last lit display is protected** — its switch is disabled with a hint and cannot be toggled off.
 - **Restore on quit** — a normal quit (power button in the panel) reconnects everything this app disconnected.
-- **Crash / force-quit watchdog** — the app spawns a `steward watchdog` child holding a pipe; however the app disappears (crash, `kill -9`, force quit), the child sees EOF and restores the displays, then clears the state.
+- **Crash / force-quit watchdog** — the app launches a second instance of its own executable with `--watchdog <token>` (no UI) and holds its pipe; however the app disappears (crash, `kill -9`, force quit), the child sees EOF and restores the displays, then clears the state.
 - **Blackout self-healing** — if no display is lit at all, it lights the built-in one first (then parked ones, then any other), retrying a few times.
-- **State file** — parked displays, active scene and cached names live in `~/Library/Application Support/DisplaySteward/state.json` (override with `DISPLAYSTEWARD_STATE_FILE`), shared by app, CLI and watchdog.
+- **State file** — parked displays, active scene and cached names live in `~/Library/Application Support/DisplaySteward/state.json` (override with `DISPLAYSTEWARD_STATE_FILE`), shared by the app and its watchdog child.
 
 ## Known limitations
 
@@ -144,9 +105,8 @@ Manual actions (panel, hot keys, CLI) are respected and do not re-trigger "auto 
 
 ## Development
 
-- `Sources/DisplayStewardCore` — shared core: display service, mode catalogue, state store, private API bridge;
-- `Sources/DisplaySteward` — menu bar app (SwiftUI `MenuBarExtra` + AppKit pop-up menus, Carbon hot keys, login item, watchdog);
-- `Sources/steward` — CLI;
+- `Sources/DisplayStewardCore` — core: display service, mode catalogue, state store, private API bridge, watchdog logic;
+- `Sources/DisplaySteward` — menu bar app (SwiftUI `MenuBarExtra` + AppKit pop-up menus, Carbon hot keys, login item). The bundle holds a single executable: a normal launch starts the menu bar app, `--watchdog <token>` turns it into the crash-recovery child process;
 - `Tools/make_icon.swift` — generates `icon.png` and `Resources/AppIcon.icns`;
 - `Tests/DisplayStewardCoreTests` — unit tests.
 

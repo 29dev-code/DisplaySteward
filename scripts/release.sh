@@ -63,10 +63,9 @@ if [[ $SKIP_BUILD -eq 0 ]]; then
     [[ "$BUILT_VERSION" == "$VERSION" ]] \
         || { echo "版本不一致：产物是 ${BUILT_VERSION}，期望 $VERSION"; exit 1; }
 
-    # 签名：从里往外（先内嵌的 steward 帮助工具，最后才是 App），否则外层封条会被内层改动破坏
+    # 签名：App 包里只有一个可执行文件，直接签整个 bundle
     if [[ -n "${SIGN_IDENTITY:-}" ]]; then
         echo "==> Developer ID 签名：$SIGN_IDENTITY"
-        codesign --force --timestamp --options runtime --sign "$SIGN_IDENTITY" "$APP/Contents/MacOS/steward"
         codesign --force --timestamp --options runtime --sign "$SIGN_IDENTITY" "$APP"
         codesign --verify --deep --strict --verbose=2 "$APP"
     else
@@ -96,8 +95,7 @@ if [[ $SKIP_BUILD -eq 0 ]]; then
     cat > "$STAGE/安装说明.txt" <<'TXT'
 把 DisplaySteward 拖到左边的「应用程序」文件夹即可。
 
-它会常驻菜单栏（不在程序坞显示），命令行工具在 App 内部：
-    /Applications/DisplaySteward.app/Contents/MacOS/steward help
+它会常驻菜单栏（不在程序坞显示），所有操作都在菜单栏面板里完成。
 
 首次打开（未公证版本）：
 - 双击后若提示「Apple 无法验证 DisplaySteward.app」，点「完成」；

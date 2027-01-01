@@ -7,7 +7,6 @@ let package = Package(
     products: [
         .library(name: "DisplayStewardCore", targets: ["DisplayStewardCore"]),
         .executable(name: "DisplaySteward", targets: ["DisplaySteward"]),
-        .executable(name: "steward", targets: ["steward"]),
     ],
     targets: [
         .target(
@@ -28,11 +27,6 @@ let package = Package(
                 .linkedFramework("ServiceManagement"),
                 .linkedFramework("SwiftUI"),
             ]
-        ),
-        .executableTarget(
-            name: "steward",
-            dependencies: ["DisplayStewardCore"],
-            path: "Sources/steward"
         ),
         .testTarget(
             name: "DisplayStewardCoreTests",

@@ -1,5 +1,5 @@
 #!/bin/bash
-# 构建 DisplaySteward.app（菜单栏应用 + 内嵌 steward 命令行工具）。
+# 构建 DisplaySteward.app（单一可执行文件：菜单栏应用，带 --watchdog 参数时充当崩溃看门狗）。
 #
 # 产物放在 ~/Library/Caches/DisplaySteward，避免 Spotlight 把构建副本和
 # /Applications 里安装的版本同时索引出来。可用 DISPLAYSTEWARD_BUILD_DIR 覆盖。
@@ -26,8 +26,7 @@ echo "==> 组装 $APP_NAME.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN_DIR/DisplaySteward" "$APP/Contents/MacOS/DisplaySteward"
-cp "$BIN_DIR/steward" "$APP/Contents/MacOS/steward"
-chmod +x "$APP/Contents/MacOS/DisplaySteward" "$APP/Contents/MacOS/steward"
+chmod +x "$APP/Contents/MacOS/DisplaySteward"
 if [[ -f Resources/AppIcon.icns ]]; then
     cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 fi
@@ -76,17 +75,10 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 PLIST
 plutil -lint "$APP/Contents/Info.plist" >/dev/null
 
-# 独立 CLI 副本，方便加到 PATH。
-cp "$BIN_DIR/steward" "$BUILD_ROOT/steward"
-chmod +x "$BUILD_ROOT/steward"
-
 echo "==> Ad-hoc 签名"
-codesign --force --sign - --identifier "$BUNDLE_ID.helper" "$APP/Contents/MacOS/steward" >/dev/null
 codesign --force --sign - --identifier "$BUNDLE_ID" "$APP" >/dev/null
-codesign --force --sign - --identifier "$BUNDLE_ID.cli" "$BUILD_ROOT/steward" >/dev/null
 codesign --verify --deep --strict "$APP" >/dev/null
 
 echo
 echo "已构建：$APP"
-echo "命令行：$BUILD_ROOT/steward"
 echo "运行：  open \"$APP\""

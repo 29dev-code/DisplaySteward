@@ -233,3 +233,19 @@ final class BuiltinSceneTests: XCTestCase {
         XCTAssertEqual(BuiltinScene.allCases.map(\.rawValue), ["only-external", "extend", "restore"])
     }
 }
+
+final class WatchdogTests: XCTestCase {
+    func testNormalLaunchIsNotWatchdogMode() {
+        XCTAssertNil(Watchdog.requestedToken(in: ["/Applications/DisplaySteward.app/Contents/MacOS/DisplaySteward"]))
+        XCTAssertNil(Watchdog.requestedToken(in: ["DisplaySteward", "-psn_0_12345"]))
+        XCTAssertNil(Watchdog.requestedToken(in: ["DisplaySteward", "--watchdog"]))
+        XCTAssertNil(Watchdog.requestedToken(in: ["DisplaySteward", "--watchdog", ""]))
+    }
+
+    func testWatchdogTokenIsReadRegardlessOfPosition() {
+        let token = "8E2C7BC8-C595-4EDD-A03A-FB137EB0CAEC"
+        XCTAssertEqual(Watchdog.requestedToken(in: ["DisplaySteward", "--watchdog", token]), token)
+        XCTAssertEqual(Watchdog.requestedToken(in: ["DisplaySteward", "-psn_0_1", "--watchdog", token]), token)
+        XCTAssertEqual(Watchdog.requestedToken(in: ["DisplaySteward", "--watchdog", token, "--extra"]), token)
+    }
+}
