@@ -278,18 +278,28 @@ private struct DisplayCard: View {
         )
     }
 
+    /// Both cards — connected or not — reserve the same height for their
+    /// second row, so a disconnected card is exactly as tall as a live one.
+    private static let secondRowHeight: CGFloat = 24
+
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
             statusDot
             VStack(alignment: .leading, spacing: 6) {
                 nameRow
-                if display.isConnected {
-                    controlsRow
-                } else {
-                    Text("已断开")
-                        .font(.system(size: 11.5))
-                        .foregroundStyle(.secondary)
+                Group {
+                    if display.isConnected {
+                        controlsRow
+                    } else {
+                        HStack(spacing: 0) {
+                            Text("已断开")
+                                .font(.system(size: 11.5))
+                                .foregroundStyle(.secondary)
+                            Spacer(minLength: 0)
+                        }
+                    }
                 }
+                .frame(height: Self.secondRowHeight)
             }
             Spacer(minLength: 6)
             Toggle("", isOn: toggleBinding)

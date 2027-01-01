@@ -7,7 +7,7 @@
   </p>
   <p>
     macOS 13+ · Apple Silicon · MIT ·
-    <a href="https://github.com/29dev-code/DisplaySteward/releases/latest">v2.2.1</a>
+    <a href="https://github.com/29dev-code/DisplaySteward/releases/latest">v2.2.2</a>
   </p>
 </div>
 
