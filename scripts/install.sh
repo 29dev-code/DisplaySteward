@@ -60,7 +60,7 @@ if [[ -d "/Applications/$APP.app" ]]; then
     [[ "$CURRENT" == "$BUNDLE_ID" ]] \
         || { echo "「/Applications/$APP.app」不是 DisplaySteward（$CURRENT），停止"; exit 1; }
     echo "==> 替换已安装的旧版本"
-    # 旧版本可能正在后台运行；先让它正常退出，才能把已断开的屏幕恢复回来
+    # 旧版本可能正在运行；先请它退出再替换 App 文件
     osascript -e 'tell application id "cn.29dev.DisplaySteward" to quit' >/dev/null 2>&1 || true
     sleep 1
     rm -rf "/Applications/$APP.app"

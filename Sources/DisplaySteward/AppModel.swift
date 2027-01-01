@@ -1,12 +1,11 @@
 import AppKit
-import Carbon.HIToolbox
 import Combine
 import CoreGraphics
 import DisplayStewardCore
 import Foundation
 
 /// Application state and orchestration: display refresh, user actions,
-/// automation rules, global hot keys, launch-at-login and the crash watchdog.
+/// optional background automation rules, launch-at-login and the crash watchdog.
 /// All members are used from the main thread.
 final class AppModel: ObservableObject {
     static let shared = AppModel()
@@ -22,19 +21,12 @@ final class AppModel: ObservableObject {
     @Published private(set) var activeSceneID: String?
     @Published private(set) var message: StatusMessage?
     @Published private(set) var modeGroupsByDisplay: [CGDirectDisplayID: [DisplayModeGroup]] = [:]
-    @Published private(set) var hotKeys: [HotKeyAction: KeyCombo]
-    @Published private(set) var failedHotKeys: Set<HotKeyAction> = []
     @Published private(set) var launchAtLogin = false
     @Published private(set) var loginItemMessage: String?
 
-    /// Non-nil while the Settings window is waiting for a key combination.
-    @Published var recordingAction: HotKeyAction? {
-        didSet {
-            guard oldValue != recordingAction else { return }
-            refreshHotKeyRegistration()
-        }
-    }
-
+    /// Automation is opt-in. Each rule only runs while the app is alive, so
+    /// turning any of them on is what keeps the app resident after its window
+    /// is closed.
     @Published var autoDisconnectBuiltinOnExternal: Bool {
         didSet {
             guard oldValue != autoDisconnectBuiltinOnExternal else { return }
@@ -67,12 +59,17 @@ final class AppModel: ObservableObject {
         }
     }
 
+    /// True when at least one automation rule is enabled. The app only stays
+    /// alive after its window closes in that case; otherwise closing the window
+    /// quits it and the display configuration simply persists.
+    var requiresBackgroundResident: Bool {
+        autoDisconnectBuiltinOnExternal || autoRestoreBuiltinOnUnplug || reapplySceneAfterWake
+    }
+
     // MARK: - Private state
 
     private let settings = AppSettings.shared
     private let service = DisplayService()
-    private var hotKeyManager: HotKeyManager?
-
     private var started = false
     private var previewOnly = false
     private var isShuttingDown = false
@@ -85,7 +82,6 @@ final class AppModel: ObservableObject {
     private var wakeWork: DispatchWorkItem?
     private var messageWork: DispatchWorkItem?
 
-    private var keyMonitor: Any?
     private var workspaceObservers: [NSObjectProtocol] = []
 
     private var watchdogProcess: Process?
@@ -93,7 +89,6 @@ final class AppModel: ObservableObject {
     private var watchdogToken: String?
 
     private init() {
-        hotKeys = settings.hotKeys
         autoDisconnectBuiltinOnExternal = settings.autoDisconnectBuiltinOnExternal
         autoRestoreBuiltinOnUnplug = settings.autoRestoreBuiltinOnUnplug
         reapplySceneAfterWake = settings.reapplySceneAfterWake
@@ -105,15 +100,12 @@ final class AppModel: ObservableObject {
         guard !started else { return }
         started = true
 
-        hotKeyManager = HotKeyManager()
         refreshDisplays()
         lastExternalIDs = currentExternalIDs()
         forceAutoDisconnectCheck = autoDisconnectBuiltinOnExternal && !currentExternalIDs().isEmpty
 
         registerReconfigurationCallback()
         installWorkspaceObservers()
-        installKeyMonitor()
-        registerHotKeys()
         refreshLaunchAtLoginState()
         startWatchdog()
 
@@ -122,7 +114,7 @@ final class AppModel: ObservableObject {
     }
 
     /// Visual preview mode used during development (`DISPLAYSTEWARD_PREVIEW`):
-    /// loads display state without starting automation, hot keys or the watchdog.
+    /// loads display state without starting automation or the watchdog.
     func startPreview() {
         guard !started else { return }
         started = true
@@ -140,12 +132,6 @@ final class AppModel: ObservableObject {
         wakeWork?.cancel()
         messageWork?.cancel()
 
-        recordingAction = nil
-        hotKeyManager?.unregisterAll()
-        if let keyMonitor {
-            NSEvent.removeMonitor(keyMonitor)
-            self.keyMonitor = nil
-        }
         let workspaceCenter = NSWorkspace.shared.notificationCenter
         for observer in workspaceObservers {
             workspaceCenter.removeObserver(observer)
@@ -154,18 +140,18 @@ final class AppModel: ObservableObject {
 
         guard started, !previewOnly else { return }
 
-        // Restore displays we soft-disconnected, then release watchdog ownership.
-        _ = service.restoreParked()
+        // Closing the app or quitting keeps displays exactly as configured —
+        // parked screens stay parked. Only release the watchdog: clearing the
+        // token before closing the pipe makes the helper exit without touching
+        // the displays.
         let token = watchdogToken
         service.stateStore.mutate { state in
             if let token, state.watchdogToken == token {
                 state.watchdogToken = nil
             }
-            state.activeSceneID = nil
         }
         watchdogToken = nil
 
-        // Closing our write end lets the helper see EOF and exit (token is already cleared).
         if let watchdogPipe {
             try? watchdogPipe.fileHandleForWriting.close()
         }
@@ -177,7 +163,7 @@ final class AppModel: ObservableObject {
 
     @discardableResult
     func refreshDisplays() -> DisplaySnapshot {
-        let snap = service.snapshot()
+        let snap = validatedScene(service.snapshot())
 
         if displays != snap.displays {
             displays = snap.displays
@@ -194,6 +180,36 @@ final class AppModel: ObservableObject {
             modeGroupsByDisplay = groups
         }
         return snap
+    }
+
+    /// Drops a remembered scene once the actual display layout no longer
+    /// matches it (for example after a reboot restored every display).
+    private func validatedScene(_ snap: DisplaySnapshot) -> DisplaySnapshot {
+        guard let sceneID = snap.activeSceneID, let scene = BuiltinScene(rawValue: sceneID) else {
+            return snap
+        }
+        if Self.scene(scene, matches: snap.displays) {
+            return snap
+        }
+        service.stateStore.mutate { state in
+            if state.activeSceneID == sceneID {
+                state.activeSceneID = nil
+            }
+        }
+        return DisplaySnapshot(displays: snap.displays, activeSceneID: nil)
+    }
+
+    private static func scene(_ scene: BuiltinScene, matches displays: [DisplayInfo]) -> Bool {
+        let builtin = displays.first(where: \.isBuiltin)
+        let hasExternal = displays.contains { !$0.isBuiltin && $0.isConnected }
+        switch scene {
+        case .onlyExternal:
+            return builtin.map { !$0.isConnected } == true && hasExternal
+        case .extend:
+            return builtin?.isConnected == true && hasExternal
+        case .restore:
+            return !displays.isEmpty && displays.allSatisfy(\.isConnected)
+        }
     }
 
     func rescan() {
@@ -416,110 +432,6 @@ final class AppModel: ObservableObject {
                 showMessage("检测到外接显示器，已按自动规则断开内建屏", isError: false)
             } else {
                 showMessage(outcome.message, isError: true)
-            }
-        }
-    }
-
-    // MARK: - Global hot keys
-
-    private func installKeyMonitor() {
-        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown]) { [weak self] event in
-            guard let self, let action = self.recordingAction else { return event }
-            self.handleRecordingEvent(event, action: action)
-            return nil
-        }
-    }
-
-    private func handleRecordingEvent(_ event: NSEvent, action: HotKeyAction) {
-        if event.keyCode == UInt16(kVK_Escape) {
-            recordingAction = nil
-            return
-        }
-        if event.keyCode == UInt16(kVK_Delete) || event.keyCode == UInt16(kVK_ForwardDelete) {
-            updateHotKey(action, combo: nil)
-            return
-        }
-        guard let combo = KeyCombo(event: event) else {
-            // Require at least Control, Option or Command so plain typing is ignored.
-            NSSound.beep()
-            return
-        }
-        updateHotKey(action, combo: combo)
-    }
-
-    private func registerHotKeys() {
-        guard let hotKeyManager else { return }
-        hotKeyManager.unregisterAll()
-        var failures = Set<HotKeyAction>()
-        for action in HotKeyAction.allCases {
-            guard let combo = hotKeys[action] else { continue }
-            let ok = hotKeyManager.register(id: action.carbonID, combo: combo) { [weak self] in
-                self?.performHotKeyAction(action)
-            }
-            if !ok {
-                failures.insert(action)
-                NSLog("DisplaySteward: could not register hot key %@ (%@)", action.rawValue, combo.displayString)
-            }
-        }
-        if failedHotKeys != failures {
-            failedHotKeys = failures
-        }
-    }
-
-    private func refreshHotKeyRegistration() {
-        guard started, !isShuttingDown, let hotKeyManager else { return }
-        if recordingAction != nil {
-            // Free every shortcut while recording so pressing an existing one can be captured.
-            hotKeyManager.unregisterAll()
-            if !failedHotKeys.isEmpty {
-                failedHotKeys = []
-            }
-        } else {
-            registerHotKeys()
-        }
-    }
-
-    func updateHotKey(_ action: HotKeyAction, combo: KeyCombo?) {
-        var updated = hotKeys
-        updated[action] = combo
-        hotKeys = updated
-        settings.hotKeys = updated
-
-        if recordingAction != nil {
-            recordingAction = nil // didSet re-registers all combos
-        } else {
-            refreshHotKeyRegistration()
-        }
-
-        if let combo, failedHotKeys.contains(action) {
-            NSSound.beep()
-            showMessage("快捷键 \(combo.displayString) 注册失败，可能已被其他应用或系统占用", isError: true)
-        }
-    }
-
-    func cancelHotKeyRecording() {
-        recordingAction = nil
-    }
-
-    private func performHotKeyAction(_ action: HotKeyAction) {
-        guard !isShuttingDown else { return }
-        switch action {
-        case .toggleBuiltin:
-            guard let builtin = displays.first(where: \.isBuiltin) else {
-                NSSound.beep()
-                showMessage("未检测到内建显示屏", isError: true)
-                return
-            }
-            performUserAction {
-                service.setEnabled(builtin.id, !builtin.isConnected)
-            }
-        case .onlyExternal:
-            performUserAction {
-                service.applyScene(.onlyExternal)
-            }
-        case .restoreAll:
-            performUserAction {
-                service.applyScene(.restore)
             }
         }
     }

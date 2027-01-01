@@ -2,11 +2,30 @@ import AppKit
 import DisplayStewardCore
 import SwiftUI
 
-// MARK: - Panel
+// MARK: - Window metrics
 
-struct MenuBarView: View {
+enum WindowMetrics {
+    static let windowWidth: CGFloat = 480
+    static let columnWidth: CGFloat = 392
+}
+
+// MARK: - Main window
+
+/// Root of the main window: a vertically scrollable, centered single column in
+/// the same quiet style as Spacedown's settings screen. The window is the app
+/// — there is no menu bar item or popover.
+struct MainWindowView: View {
     @ObservedObject var model: AppModel
-    var onOpenSettings: () -> Void = {}
+
+    var body: some View {
+        ScrollView(.vertical) {
+            MainContentView(model: model)
+        }
+    }
+}
+
+struct MainContentView: View {
+    @ObservedObject var model: AppModel
 
     private var connectedCount: Int {
         model.displays.filter(\.isConnected).count
@@ -20,63 +39,70 @@ struct MenuBarView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            header
+        HStack(spacing: 0) {
+            Spacer(minLength: 0)
+            VStack(spacing: 0) {
+                header
+                    .padding(.top, 20)
+                    .padding(.bottom, 16)
 
-            if let message = model.message {
-                StatusBanner(message: message)
-                    .transition(.opacity.combined(with: .move(edge: .top)))
+                VStack(alignment: .leading, spacing: 17) {
+                    if let message = model.message {
+                        StatusBanner(message: message)
+                            .transition(.opacity.combined(with: .move(edge: .top)))
+                    }
+
+                    scenesSection
+                    displaysSection
+                    automationSection
+                    generalSection
+                }
+                .frame(width: WindowMetrics.columnWidth, alignment: .leading)
+                .animation(.easeInOut(duration: 0.2), value: model.message)
+                .animation(.easeInOut(duration: 0.22), value: model.displays)
+
+                footer
+                    .padding(.top, 18)
+                    .padding(.bottom, 16)
             }
-
-            scenesSection
-            displaysSection
-            quickActions
-            footer
+            Spacer(minLength: 0)
         }
-        .padding(16)
-        .frame(width: 388)
-        .background(.regularMaterial)
-        .animation(.easeInOut(duration: 0.2), value: model.message)
-        .animation(.easeInOut(duration: 0.22), value: model.displays)
+        .onAppear {
+            model.refreshLaunchAtLoginState()
+        }
     }
 
     // MARK: Header
 
     private var header: some View {
-        HStack(spacing: 10) {
-            AppGlyph(size: 32)
-            VStack(alignment: .leading, spacing: 1) {
-                Text("DisplaySteward")
-                    .font(.system(size: 14, weight: .semibold))
-                Text(headerSubtitle)
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
-            }
-            Spacer(minLength: 8)
-            DSIconButton(systemName: "gearshape", help: "设置") {
-                onOpenSettings()
-            }
-            DSIconButton(systemName: "power", help: "退出 DisplaySteward") {
-                NSApp.terminate(nil)
-            }
+        VStack(spacing: 0) {
+            AppGlyph(size: 64)
+            Text("DisplaySteward")
+                .font(.system(size: 22, weight: .semibold))
+                .padding(.top, 8)
+            Text("显示器管家 · 把不用的屏幕收起来，只留下正在用的那一块")
+                .font(.system(size: 12.5))
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .padding(.top, 3)
         }
     }
 
-    private var headerSubtitle: String {
-        if model.displays.isEmpty {
-            return "未发现显示屏"
+    private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(title)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(.secondary)
+                .padding(.bottom, 4)
+            content()
         }
-        if connectedCount == model.displays.count {
-            return "\(connectedCount) 块显示屏已连接"
-        }
-        return "\(connectedCount) / \(model.displays.count) 块显示屏已连接"
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     // MARK: Scenes
 
     private var scenesSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            SectionLabel("场景")
+        section("场景") {
             HStack(spacing: 8) {
                 ForEach(BuiltinScene.allCases, id: \.rawValue) { scene in
                     SceneTile(scene: scene, isActive: model.activeSceneID == scene.rawValue) {
@@ -90,8 +116,7 @@ struct MenuBarView: View {
     // MARK: Displays
 
     private var displaysSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            SectionLabel("显示器")
+        section("显示器") {
             if model.displays.isEmpty {
                 emptyState
             } else {
@@ -101,6 +126,8 @@ struct MenuBarView: View {
                     }
                 }
             }
+            quickActions
+                .padding(.top, 6)
         }
     }
 
@@ -125,8 +152,6 @@ struct MenuBarView: View {
         .dsCard(connected: false)
     }
 
-    // MARK: Quick actions
-
     private var quickActions: some View {
         HStack(spacing: 8) {
             Button("断开其余屏幕") {
@@ -147,29 +172,79 @@ struct MenuBarView: View {
         }
     }
 
+    // MARK: Automation
+
+    private var automationSection: some View {
+        section("自动化") {
+            SettingToggleRow(
+                title: "连接外接屏时自动断开内建屏",
+                subtitle: "当新的外接显示器接入时，自动断开内建显示屏，仅保留外接屏。",
+                isOn: $model.autoDisconnectBuiltinOnExternal
+            )
+            SettingToggleRow(
+                title: "外接屏全部断开时恢复内建屏",
+                subtitle: "拔掉所有外接显示器后，自动点亮内建显示屏。",
+                isOn: $model.autoRestoreBuiltinOnUnplug
+            )
+            SettingToggleRow(
+                title: "睡眠唤醒后重新应用场景",
+                subtitle: "唤醒后重新应用最近一次使用的场景预设，例如“仅外接屏”。",
+                isOn: $model.reapplySceneAfterWake
+            )
+            residencyNote
+                .padding(.top, 4)
+        }
+    }
+
+    private var residencyNote: some View {
+        HStack(alignment: .top, spacing: 6) {
+            Image(systemName: model.requiresBackgroundResident ? "circle.fill" : "circle")
+                .font(.system(size: 5.5, weight: .semibold))
+                .foregroundStyle(model.requiresBackgroundResident ? Color.primary.opacity(0.72) : Color.secondary.opacity(0.7))
+                .padding(.top, 4.5)
+            Text(model.requiresBackgroundResident
+                 ? "已开启自动规则：关闭窗口后应用会留在程序坞继续在后台运行，再次点击程序坞图标即可重新打开本窗口。"
+                 : "自动规则均未开启：关闭窗口即退出应用。已设置的屏幕状态会被保留，直到注销或重启。")
+                .font(.system(size: 11))
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+        }
+    }
+
+    // MARK: General
+
+    private var generalSection: some View {
+        section("通用") {
+            SettingToggleRow(
+                title: "登录时自动启动",
+                subtitle: "登录 macOS 后自动启动 DisplaySteward；应用需位于“应用程序”文件夹。",
+                isOn: launchBinding
+            )
+            if let loginItemMessage = model.loginItemMessage {
+                Text(loginItemMessage)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.orange)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.bottom, 4)
+            }
+        }
+    }
+
     // MARK: Footer
 
     private var footer: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            HStack(spacing: 8) {
-                Toggle("登录时启动", isOn: launchBinding)
-                    .toggleStyle(.switch)
-                    .controlSize(.mini)
-                    .font(.system(size: 11.5))
-                    .foregroundStyle(.secondary)
-                Spacer(minLength: 8)
-                Text("v\(AppInfo.version)")
-                    .font(.system(size: 10.5))
-                    .foregroundStyle(.tertiary)
-            }
-            if let loginItemMessage = model.loginItemMessage {
-                Text(loginItemMessage)
-                    .font(.system(size: 10.5))
-                    .foregroundStyle(.orange)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+        VStack(spacing: 8) {
+            Text("版本 \(AppInfo.version) · MIT 许可")
+                .font(.system(size: 11))
+                .foregroundStyle(.tertiary)
+            Text("免费开源。断开仅对当前登录会话生效，重启或注销后自动恢复；关闭应用不会恢复已断开的屏幕。显示管理使用系统私有接口 CGSConfigureDisplayEnabled，不适用于 Mac App Store。")
+                .font(.system(size: 11))
+                .foregroundStyle(.tertiary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(width: WindowMetrics.columnWidth)
         }
-        .padding(.top, 2)
     }
 }
 

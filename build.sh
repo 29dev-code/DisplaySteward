@@ -1,5 +1,5 @@
 #!/bin/bash
-# 构建 DisplaySteward.app（单一可执行文件：菜单栏应用，带 --watchdog 参数时充当崩溃看门狗）。
+# 构建 DisplaySteward.app（单一可执行文件：单窗口应用，带 --watchdog 参数时充当崩溃看门狗）。
 #
 # 产物放在 ~/Library/Caches/DisplaySteward，避免 Spotlight 把构建副本和
 # /Applications 里安装的版本同时索引出来。可用 DISPLAYSTEWARD_BUILD_DIR 覆盖。
@@ -8,7 +8,7 @@ cd "$(dirname "$0")"
 
 APP_NAME="DisplaySteward"
 BUNDLE_ID="cn.29dev.DisplaySteward"
-VERSION="${DISPLAYSTEWARD_VERSION:-1.0.1}"
+VERSION="${DISPLAYSTEWARD_VERSION:-2.0.0}"
 BUILD_NUMBER="${DISPLAYSTEWARD_BUILD_NUMBER:-1}"
 BUILD_ROOT="${DISPLAYSTEWARD_BUILD_DIR:-$HOME/Library/Caches/DisplaySteward}"
 APP="$BUILD_ROOT/$APP_NAME.app"

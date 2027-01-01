@@ -7,7 +7,7 @@
   </p>
   <p>
     macOS 13+ · Apple Silicon · MIT ·
-    <a href="https://github.com/29dev-code/DisplaySteward/releases/latest">v1.0.1</a>
+    <a href="https://github.com/29dev-code/DisplaySteward/releases/latest">v2.0.0</a>
   </p>
 </div>
 
@@ -19,18 +19,18 @@ DisplaySteward 做的是「软断开」：用 CoreGraphics 的会话级显示配
 
 ## 它好在哪
 
-- **任意屏幕，随手开关** —— 内建屏、外接屏一视同仁，菜单栏点一下就断开或重连。
+- **打开就是设置** —— 普通单窗口应用：双击打开直接看到所有开关，没有菜单栏图标，也不需要记快捷键。
+- **任意屏幕，随手开关** —— 内建屏、外接屏一视同仁，点一下开关即可断开或重连。
 - **场景预设** —— 「仅外接屏」「双屏扩展」「全部恢复」三张卡片，一键切换。
-- **自动规则** —— 接入外接屏时自动断开内建屏；外接屏全拔掉时自动恢复内建屏；睡眠唤醒后重新应用当前场景。
-- **全局快捷键** —— 默认 <kbd>⌃</kbd><kbd>⌥</kbd><kbd>⌘</kbd><kbd>B</kbd> / <kbd>E</kbd> / <kbd>R</kbd>，可在设置里重录，无需辅助功能权限。
-- **不会黑屏** —— 最后一块亮着的屏幕不可断开；退出、强退、崩溃都会自动恢复。
-- **纯界面操作** —— 图标常驻菜单栏，同时出现在程序坞；所有功能都在面板和设置窗口里点选完成，不需要打开终端。
+- **用完即走** —— 关闭窗口就退出，不需要常驻后台；已断开的屏幕会保持断开，直到注销或重启。
+- **自动规则（可选）** —— 接入外接屏时自动断开内建屏；外接屏全拔掉时自动恢复内建屏；睡眠唤醒后重新应用当前场景。打开任意一条规则后，应用才会在关闭窗口后留在后台继续执行。
+- **不会黑屏** —— 最后一块亮着的屏幕不可断开；崩溃或强退时看门狗会恢复屏幕；检测到没有亮屏时自动点亮。
 
 ## 预览
 
-| 菜单栏面板（深色） | 设置（浅色） |
-|---|---|
-| <img src="docs/screenshot-menu.png" width="330" alt="菜单栏面板"> | <img src="docs/screenshot-settings.png" width="330" alt="设置窗口"> |
+<p align="center">
+  <img src="docs/screenshot-main.png" width="330" alt="主窗口">
+</p>
 
 ## 安装
 
@@ -49,7 +49,7 @@ open ~/Library/Caches/DisplaySteward/DisplaySteward.app
 
 构建产物在 `~/Library/Caches/DisplaySteward/DisplaySteward.app`（Spotlight 不索引，避免出现两份 App），整个 App 只有一个可执行文件。
 
-要把 App 放进 `/Applications` 才能使用「登录时启动」（需要系统登记登录项）。运行测试：
+要把 App 放进 `/Applications` 才能使用「登录时自动启动」（需要系统登记登录项）。运行测试：
 
 ```bash
 DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer swift test --disable-sandbox
@@ -57,47 +57,45 @@ DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer swift test --disable-sa
 
 ## 用起来
 
-### 菜单栏面板
+### 主窗口
 
-点菜单栏图标（或程序坞里的图标，或再次双击 App）弹出面板；启动时面板也会自动出现一次。
+打开应用就是主窗口（单一窗口，可上下滚动、可拉大）：
 
 - **场景**：`仅外接屏` / `双屏扩展` / `全部恢复`。当前场景会高亮。
-- **显示器卡片**：每块屏一行 —— 右上角开关即断开/重连；下方菜单可切换分辨率与刷新率；非主屏的已连接屏幕会出现「设为主屏」。
+- **显示器卡片**：每块屏一行 —— 右侧开关即断开/重连；下方菜单可切换分辨率与刷新率；非主屏的已连接屏幕会出现「设为主屏」。
 - **断开其余屏幕**：只保留主屏亮着（最后一块亮屏保护仍然生效）。
 - **重新扫描**：手动刷新列表（一般不需要，热插拔会自动更新）。
-- **登录时启动**：以系统登录项方式在后台运行；右上角齿轮打开设置，电源按钮退出。
+- **自动化**：三条可选的自动规则，默认全部关闭。
+- **登录时自动启动**：以系统登录项方式随登录启动；应用需位于「应用程序」文件夹。
 
-已断开的屏幕仍留在列表里（灰显），随时可以把开关拨回来。
+已断开的屏幕仍留在列表里（灰显），随时可以把开关拨回来。按 <kbd>⌘</kbd><kbd>W</kbd> 或点窗口关闭按钮即可关闭。
 
-### 全局快捷键
+### 需要一直挂后台吗？
 
-| 动作 | 默认快捷键 | 说明 |
-|---|---|---|
-| 切换内建屏 | <kbd>⌃</kbd><kbd>⌥</kbd><kbd>⌘</kbd><kbd>B</kbd> | 有外接屏时断开或重连内建显示屏 |
-| 仅外接屏 | <kbd>⌃</kbd><kbd>⌥</kbd><kbd>⌘</kbd><kbd>E</kbd> | 应用「仅外接屏」场景 |
-| 全部恢复 | <kbd>⌃</kbd><kbd>⌥</kbd><kbd>⌘</kbd><kbd>R</kbd> | 重新连接全部已断开的显示屏 |
+不需要。屏幕设置由系统在当前登录会话内保持：
 
-在 设置 → 全局快捷键 里点一下按键再按新的组合即可重录；<kbd>Delete</kbd> 清除，<kbd>Esc</kbd> 取消。若组合已被系统或其他应用占用，该行会提示注册失败。
+- **没有开启任何自动规则时**（默认）：关闭窗口即退出应用，已断开的屏幕保持断开，不会恢复。重新打开应用即可再次调整或「全部恢复」。
+- **开启了任意一条自动规则时**：自动规则必须有人在跑，所以关闭窗口后应用会留在程序坞继续在后台执行；再点一下程序坞图标即可重新打开窗口。把自动规则全部关掉后，关闭窗口又会直接退出。
 
-## 自动规则
+窗口「自动化」区域底部会实时提示当前属于哪种状态。
 
-在 设置 → 自动化 中控制：
+### 自动规则
 
 | 开关 | 默认 | 行为 |
 |---|---|---|
 | 连接外接屏时自动断开内建屏 | 关 | 检测到新的外接屏接入时断开内建屏；打开开关的当下若已有外接屏也会立即生效 |
-| 外接屏全部断开时恢复内建屏 | 开 | 外接屏全被拔掉后，重新点亮内建屏 |
-| 睡眠唤醒后重新应用场景 | 开 | 唤醒后重新应用最近一次的场景（如「仅外接屏」），必要时重试 |
+| 外接屏全部断开时恢复内建屏 | 关 | 外接屏全被拔掉后，重新点亮内建屏 |
+| 睡眠唤醒后重新应用场景 | 关 | 唤醒后重新应用最近一次的场景（如「仅外接屏」），必要时重试 |
 
-在面板或快捷键里手动做的操作（比如手动把内建屏接回来）不会再次触发「自动断开」。
+在主窗口里手动做的操作（比如手动把内建屏接回来）不会再次触发「自动断开」。
 
 ## 安全保护
 
 - **最后一块亮着的屏不可断开** —— 最后一块亮着的屏幕的开关会置灰并给出提示，点不动。
-- **退出即恢复** —— 正常退出（面板右上角的电源按钮）会把本 App 断开的屏幕全部接回来。
-- **崩溃 / 强退看门狗** —— App 启动时会用同一个可执行文件再拉起一个带 `--watchdog` 参数的自身进程（不显示界面）并持有它的管道；App 无论怎么消失（崩溃、`kill -9`、强制退出），这个子进程读到管道关闭后立即把屏幕恢复并清理状态。
+- **关闭 / 退出不改变屏幕配置** —— 关闭窗口或退出应用不会点亮已断开的屏幕；要恢复请打开应用点「全部恢复」或对应屏幕的开关。
+- **崩溃 / 强退看门狗** —— App 启动时会用同一个可执行文件再拉起一个带 `--watchdog` 参数的自身进程（不显示界面）并持有它的管道；App 若异常消失（崩溃、`kill -9`、强制退出），这个子进程读到管道关闭后立即把屏幕恢复并清理状态。正常退出会先清掉令牌，看门狗随即安静退出，不会改动屏幕。
 - **无亮屏自愈** —— 一旦检测到没有任何亮着的屏幕，自动点亮内建屏（不行再试被断开的屏和其他屏），并重试几次。
-- **状态文件** —— 被断开的屏幕、当前场景、屏幕名称缓存都写在 `~/Library/Application Support/DisplaySteward/state.json`（可用环境变量 `DISPLAYSTEWARD_STATE_FILE` 覆盖），菜单栏应用与看门狗子进程共享。
+- **状态文件** —— 被断开的屏幕、当前场景、屏幕名称缓存都写在 `~/Library/Application Support/DisplaySteward/state.json`（可用环境变量 `DISPLAYSTEWARD_STATE_FILE` 覆盖），应用与看门狗子进程共享。
 
 ## 已知限制
 
@@ -110,11 +108,11 @@ DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer swift test --disable-sa
 ## 开发
 
 - `Sources/DisplayStewardCore` —— 核心：显示服务（枚举、断开/重连、主屏、模式、场景）、模式目录、状态存储、私有接口桥、看门狗逻辑；
-- `Sources/DisplaySteward` —— AppKit 应用（`NSStatusItem` + `NSPopover` 承载 SwiftUI 面板、Carbon 热键、登录项）。App 包里只有一个可执行文件：正常启动是菜单栏 / 程序坞应用，带 `--watchdog <令牌>` 参数启动时充当崩溃看门狗子进程；
+- `Sources/DisplaySteward` —— AppKit 单窗口应用：SwiftUI 主窗口（场景、显示器卡片、自动化选项）、`SMAppService` 登录项、崩溃看门狗。App 包里只有一个可执行文件：正常启动是普通的程序坞窗口应用，带 `--watchdog <令牌>` 参数启动时充当崩溃看门狗子进程；
 - `Tools/make_icon.swift` —— 生成 `icon.png` 与 `Resources/AppIcon.icns`；
 - `Tests/DisplayStewardCoreTests` —— 单元测试。
 
-界面自查：`DISPLAYSTEWARD_PREVIEW=menu|settings` 会以普通窗口打开对应界面（不启用自动化、热键与看门狗），配合 `DISPLAYSTEWARD_PREVIEW_SNAPSHOT=/tmp/x.png`、`DISPLAYSTEWARD_PREVIEW_APPEARANCE=dark|light`、`DISPLAYSTEWARD_PREVIEW_EXIT=1` 可把渲染结果存成 PNG。
+界面自查：`DISPLAYSTEWARD_PREVIEW=main` 会以普通窗口打开主窗口内容（不启用自动化与看门狗），配合 `DISPLAYSTEWARD_PREVIEW_SNAPSHOT=/tmp/x.png`、`DISPLAYSTEWARD_PREVIEW_APPEARANCE=dark|light`、`DISPLAYSTEWARD_PREVIEW_EXIT=1` 可把渲染结果存成 PNG。
 
 ## 许可
 

@@ -8,7 +8,7 @@ enum AppInfo {
     /// Marketing version from Info.plist (falls back to the source default when
     /// running outside a bundle, e.g. during development snapshots).
     static var version: String {
-        (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "1.0.1"
+        (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "2.0.0"
     }
 }
 
@@ -78,29 +78,6 @@ struct StatusBanner: View {
     }
 }
 
-struct DSIconButton: View {
-    let systemName: String
-    var help: String = ""
-    let action: () -> Void
-
-    @State private var hovering = false
-
-    var body: some View {
-        Button(action: action) {
-            Image(systemName: systemName)
-                .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(hovering ? Color.primary : Color.secondary)
-                .frame(width: 28, height: 28)
-                .background(Circle().fill(Color.primary.opacity(hovering ? 0.08 : 0)))
-                .contentShape(Circle())
-        }
-        .buttonStyle(.plain)
-        .onHover { hovering = $0 }
-        .animation(.easeOut(duration: 0.12), value: hovering)
-        .help(help)
-    }
-}
-
 struct DSCapsuleButtonStyle: ButtonStyle {
     var prominent = false
 
@@ -138,7 +115,7 @@ struct SceneTile: View {
                     .lineLimit(1)
             }
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 10)
+            .padding(.vertical, 9)
             .foregroundStyle(isActive ? Color.primary : Color.primary.opacity(hovering ? 0.95 : 0.72))
             .background(
                 RoundedRectangle(cornerRadius: 11, style: .continuous)
@@ -217,6 +194,6 @@ struct SettingToggleRow: View {
                 .toggleStyle(.switch)
                 .controlSize(.small)
         }
-        .padding(.vertical, 8.5)
+        .padding(.vertical, 7)
     }
 }
