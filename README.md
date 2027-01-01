@@ -2,7 +2,6 @@
   <img src="icon.png" width="112" alt="DisplaySteward 图标">
   <h1>DisplaySteward</h1>
   <p><b>把不用的屏幕收起来，只留下正在用的那一块。</b></p>
-  <p>单窗口应用 · 分辨率与刷新率分开选 · 内置守护 · 关窗后驻留后台</p>
   <p>
     <b>简体中文</b> ｜ <a href="README.en.md">English</a>
   </p>

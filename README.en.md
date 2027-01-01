@@ -2,7 +2,6 @@
   <img src="icon.png" width="112" alt="DisplaySteward icon">
   <h1>DisplaySteward</h1>
   <p><b>Put the screens you don't need to sleep — keep only the one you're using.</b></p>
-  <p>Single window · Separate resolution and refresh-rate menus · Built-in safeguards · Stays in the background after closing</p>
   <p>
     <a href="README.md">简体中文</a> ｜ <b>English</b>
   </p>
