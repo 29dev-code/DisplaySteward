@@ -30,7 +30,9 @@ DisplaySteward does a **soft disconnect**: a session-level CoreGraphics display 
 ## Preview
 
 <p align="center">
-  <img src="docs/screenshot-main.png" width="330" alt="Main window">
+  <img src="docs/screenshot-main-light.png" width="300" alt="Main window · light">
+  &nbsp;&nbsp;
+  <img src="docs/screenshot-main-dark.png" width="300" alt="Main window · dark">
 </p>
 
 ## Install

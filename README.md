@@ -30,7 +30,9 @@ DisplaySteward 做的是「软断开」：用 CoreGraphics 的会话级显示配
 ## 预览
 
 <p align="center">
-  <img src="docs/screenshot-main.png" width="330" alt="主窗口">
+  <img src="docs/screenshot-main-light.png" width="300" alt="主窗口 · 浅色">
+  &nbsp;&nbsp;
+  <img src="docs/screenshot-main-dark.png" width="300" alt="主窗口 · 深色">
 </p>
 
 ## 安装
