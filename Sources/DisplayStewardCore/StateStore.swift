@@ -1,6 +1,6 @@
 import Foundation
 
-/// Runtime state shared between the menu bar app, the CLI and the crash watchdog.
+/// Runtime state shared between the app and the crash watchdog.
 ///
 /// This deliberately lives in a JSON file instead of `UserDefaults`: preferences
 /// written by one process are not guaranteed to be visible to another promptly,
@@ -10,9 +10,9 @@ public struct RuntimeState: Codable, Equatable, Sendable {
     public var parkedDisplays: [String: String] = [:]
     /// Last known human-readable names, so disabled displays can still be identified.
     public var knownDisplayNames: [String: String] = [:]
-    /// The most recently applied scene (`BuiltinScene.rawValue`), if any.
+    /// The most recently applied scene preset (`BuiltinScene.rawValue`), if any.
     public var activeSceneID: String?
-    /// Token owned by the currently running menu bar app instance.
+    /// Token owned by the currently running app instance.
     public var watchdogToken: String?
 
     public init() {}

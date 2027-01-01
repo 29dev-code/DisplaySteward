@@ -23,7 +23,6 @@ let package = Package(
             path: "Sources/DisplaySteward",
             linkerSettings: [
                 .linkedFramework("AppKit"),
-                .linkedFramework("Carbon"),
                 .linkedFramework("ServiceManagement"),
                 .linkedFramework("SwiftUI"),
             ]

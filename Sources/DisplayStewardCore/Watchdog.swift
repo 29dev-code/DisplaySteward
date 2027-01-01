@@ -2,8 +2,8 @@ import Foundation
 
 /// Crash-recovery watchdog.
 ///
-/// The menu bar app is a single executable with two modes: launched normally it
-/// starts the SwiftUI app; launched by itself (or by a leftover parent) with
+/// The app is a single executable with two modes: launched normally it starts
+/// the AppKit/SwiftUI app; launched by itself (or by a leftover parent) with
 /// `--watchdog <token>` it becomes the watchdog instead — no AppKit or SwiftUI
 /// is set up. The parent keeps the write end of this process's stdin pipe, so
 /// `readDataToEndOfFile()` blocks until the app exits, crashes or is killed.

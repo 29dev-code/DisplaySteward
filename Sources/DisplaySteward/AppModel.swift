@@ -4,7 +4,7 @@ import CoreGraphics
 import DisplayStewardCore
 import Foundation
 
-/// Application state and orchestration: display refresh, user actions,
+/// Application state and orchestration: display refresh, user actions, the
 /// built-in safeguards, launch-at-login and the crash watchdog.
 /// All members are used from the main thread.
 final class AppModel: ObservableObject {
@@ -23,19 +23,16 @@ final class AppModel: ObservableObject {
 
     private let settings = AppSettings.shared
     private let service = DisplayService()
+    private lazy var watchdog = WatchdogController(stateStore: service.stateStore)
+
+    private let refreshTask = DelayedTask()
+    private let evaluateTask = DelayedTask()
+    private let wakeTask = DelayedTask()
+
     private var started = false
     private var previewOnly = false
     private var isShuttingDown = false
-
-    private var refreshWork: DispatchWorkItem?
-    private var evaluateWork: DispatchWorkItem?
-    private var wakeWork: DispatchWorkItem?
-
     private var workspaceObservers: [NSObjectProtocol] = []
-
-    private var watchdogProcess: Process?
-    private var watchdogPipe: Pipe?
-    private var watchdogToken: String?
 
     // MARK: - Lifecycle
 
@@ -49,7 +46,7 @@ final class AppModel: ObservableObject {
         registerReconfigurationCallback()
         installWorkspaceObservers()
         refreshLaunchAtLoginState()
-        startWatchdog()
+        watchdog.start()
 
         // Run the safeguards once things have settled after launch.
         scheduleEvaluation(after: 1.0)
@@ -69,9 +66,9 @@ final class AppModel: ObservableObject {
         guard !isShuttingDown else { return }
         isShuttingDown = true
 
-        refreshWork?.cancel()
-        evaluateWork?.cancel()
-        wakeWork?.cancel()
+        refreshTask.cancel()
+        evaluateTask.cancel()
+        wakeTask.cancel()
 
         let workspaceCenter = NSWorkspace.shared.notificationCenter
         for observer in workspaceObservers {
@@ -82,22 +79,9 @@ final class AppModel: ObservableObject {
         guard started, !previewOnly else { return }
 
         // Closing the app or quitting keeps displays exactly as configured —
-        // parked screens stay parked. Only release the watchdog: clearing the
-        // token before closing the pipe makes the helper exit without touching
-        // the displays.
-        let token = watchdogToken
-        service.stateStore.mutate { state in
-            if let token, state.watchdogToken == token {
-                state.watchdogToken = nil
-            }
-        }
-        watchdogToken = nil
-
-        if let watchdogPipe {
-            try? watchdogPipe.fileHandleForWriting.close()
-        }
-        watchdogPipe = nil
-        watchdogProcess = nil
+        // parked screens stay parked. Only release the watchdog, which exits
+        // without touching the displays.
+        watchdog.release()
     }
 
     // MARK: - Refresh
@@ -155,11 +139,7 @@ final class AppModel: ObservableObject {
             target = group.modes.first
         }
         guard let target else { return }
-        if target.id != display.currentMode?.id {
-            performUserAction {
-                service.setMode(display.id, modeID: target.id)
-            }
-        }
+        selectMode(target, for: display)
     }
 
     /// Switches the display to another refresh rate within the current resolution.
@@ -173,10 +153,13 @@ final class AppModel: ObservableObject {
             }
         let modes = group?.modes ?? [current]
         guard let target = modes.first(where: { abs($0.refreshRate - refreshRate) < 0.6 }) else { return }
-        if target.id != current.id {
-            performUserAction {
-                service.setMode(display.id, modeID: target.id)
-            }
+        selectMode(target, for: display)
+    }
+
+    private func selectMode(_ mode: DisplayModeInfo, for display: DisplayInfo) {
+        guard mode.id != display.currentMode?.id else { return }
+        performUserAction {
+            service.setMode(display.id, modeID: mode.id)
         }
     }
 
@@ -184,26 +167,33 @@ final class AppModel: ObservableObject {
         guard !isShuttingDown else { return }
 
         // A deliberate user action overrides any pending automatic evaluation.
-        evaluateWork?.cancel()
+        evaluateTask.cancel()
 
-        let outcome = action()
-        if outcome.ok {
-            errorMessage = nil
-        } else {
-            NSSound.beep()
-            errorMessage = outcome.message
-        }
+        presentOutcome(action())
         refreshDisplays()
         rememberDesiredLayout()
     }
 
-    /// Records which displays are currently switched off, so the wake rule can
-    /// re-apply the same choice later.
+    /// Records which displays are currently switched off, so the wake behaviour
+    /// can re-apply the same choice later.
     private func rememberDesiredLayout() {
         let parked = displays.filter { !$0.isConnected }.map { String($0.id) }.sorted()
         if settings.desiredParkedDisplayIDs != parked {
             settings.desiredParkedDisplayIDs = parked
         }
+    }
+
+    private func presentOutcome(_ outcome: OperationOutcome) {
+        if outcome.ok {
+            errorMessage = nil
+        } else {
+            presentError(outcome.message)
+        }
+    }
+
+    private func presentError(_ message: String) {
+        NSSound.beep()
+        errorMessage = message
     }
 
     // MARK: - Reconfiguration & wake
@@ -222,13 +212,9 @@ final class AppModel: ObservableObject {
     private func handleDisplayReconfiguration() {
         guard !isShuttingDown else { return }
 
-        refreshWork?.cancel()
-        let refresh = DispatchWorkItem { [weak self] in
+        refreshTask.schedule(after: 0.15) { [weak self] in
             self?.refreshDisplays()
         }
-        refreshWork = refresh
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15, execute: refresh)
-
         scheduleEvaluation(after: 0.9)
     }
 
@@ -243,12 +229,9 @@ final class AppModel: ObservableObject {
 
     private func handleWake() {
         guard !isShuttingDown else { return }
-        wakeWork?.cancel()
-        let work = DispatchWorkItem { [weak self] in
+        wakeTask.schedule(after: 2.0) { [weak self] in
             self?.reapplyAfterWake()
         }
-        wakeWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2.0, execute: work)
     }
 
     private func reapplyAfterWake() {
@@ -270,15 +253,12 @@ final class AppModel: ObservableObject {
     // MARK: - Safeguards
 
     private func scheduleEvaluation(after delay: TimeInterval, blackoutAttempt: Int = 0) {
-        evaluateWork?.cancel()
-        let work = DispatchWorkItem { [weak self] in
-            self?.evaluateAutomation(blackoutAttempt: blackoutAttempt)
+        evaluateTask.schedule(after: delay) { [weak self] in
+            self?.evaluateSafeguards(blackoutAttempt: blackoutAttempt)
         }
-        evaluateWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
     }
 
-    private func evaluateAutomation(blackoutAttempt: Int) {
+    private func evaluateSafeguards(blackoutAttempt: Int) {
         guard !isShuttingDown else { return }
         let snap = refreshDisplays()
 
@@ -294,8 +274,7 @@ final class AppModel: ObservableObject {
                 scheduleEvaluation(after: 0.8, blackoutAttempt: blackoutAttempt + 1)
                 return
             }
-            NSSound.beep()
-            errorMessage = "没有亮着的显示屏，且无法自动恢复：\(result.outcome.message)"
+            presentError("没有亮着的显示屏，且无法自动恢复：\(result.outcome.message)")
             return
         }
 
@@ -325,56 +304,15 @@ final class AppModel: ObservableObject {
             let actual = LaunchAtLogin.isEnabled
             launchAtLogin = actual
             if enabled && !actual {
-                if LaunchAtLogin.requiresApproval {
-                    errorMessage = "请在“系统设置 → 通用 → 登录项”中允许 DisplaySteward"
-                } else {
-                    errorMessage = "登录项未能启用（\(LaunchAtLogin.currentDescription)）"
-                }
+                errorMessage = LaunchAtLogin.requiresApproval
+                    ? "请在“系统设置 → 通用 → 登录项”中允许 DisplaySteward"
+                    : "登录项未能启用（\(LaunchAtLogin.currentDescription)）"
             } else {
                 errorMessage = nil
             }
         } catch {
             launchAtLogin = LaunchAtLogin.isEnabled
-            NSSound.beep()
-            errorMessage = "无法更新登录项：\(error.localizedDescription)"
-        }
-    }
-
-    // MARK: - Crash watchdog
-
-    private func startWatchdog() {
-        let token = UUID().uuidString
-        watchdogToken = token
-        service.stateStore.mutate { $0.watchdogToken = token }
-
-        // The same executable doubles as the watchdog: `--watchdog <token>` makes
-        // it block on stdin without starting AppKit/SwiftUI. It inherits `-psn_…`
-        // style arguments from LaunchServices, so the flag is looked up by name.
-        guard let executable = Bundle.main.executableURL else {
-            service.stateStore.mutate { state in
-                if state.watchdogToken == token { state.watchdogToken = nil }
-            }
-            watchdogToken = nil
-            return
-        }
-
-        let process = Process()
-        process.executableURL = executable
-        process.arguments = ["--watchdog", token]
-        let pipe = Pipe()
-        process.standardInput = pipe
-        process.standardOutput = FileHandle.nullDevice
-        process.standardError = FileHandle.nullDevice
-
-        do {
-            try process.run()
-            watchdogProcess = process
-            watchdogPipe = pipe
-        } catch {
-            service.stateStore.mutate { state in
-                if state.watchdogToken == token { state.watchdogToken = nil }
-            }
-            watchdogToken = nil
+            presentError("无法更新登录项：\(error.localizedDescription)")
         }
     }
 }

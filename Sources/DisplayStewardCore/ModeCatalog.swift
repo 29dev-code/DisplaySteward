@@ -7,12 +7,15 @@ public enum ModeCatalog {
         var seen = Set<String>()
         var result: [DisplayModeInfo] = []
         for mode in modes {
-            let key = "\(mode.width)x\(mode.height)|\(mode.pixelWidth)x\(mode.pixelHeight)|\(Int(mode.refreshRate.rounded()))"
-            if seen.insert(key).inserted {
+            if seen.insert(dedupKey(for: mode)).inserted {
                 result.append(mode)
             }
         }
         return result
+    }
+
+    private static func dedupKey(for mode: DisplayModeInfo) -> String {
+        "\(mode.width)x\(mode.height)|\(mode.pixelWidth)x\(mode.pixelHeight)|\(Int(mode.refreshRate.rounded()))"
     }
 
     /// Groups modes by logical resolution for a compact, human-friendly menu.
@@ -120,19 +123,12 @@ public enum ModeCatalog {
         refreshRate: Double?,
         preferHiDPI: Bool? = nil
     ) -> DisplayModeInfo? {
-        let logical = deduplicated(modes).filter { $0.width == width && $0.height == height }
-        guard !logical.isEmpty else { return nil }
-
-        var candidates: [DisplayModeInfo]
-        switch preferHiDPI {
-        case .some(true):
-            candidates = logical.filter(\.isHiDPI)
-        case .some(false):
-            candidates = logical.filter { !$0.isHiDPI }
-        case .none:
-            let bestArea = logical.map(\.pixelArea).max() ?? 0
-            candidates = logical.filter { $0.pixelArea == bestArea }
-        }
+        let candidates = candidates(
+            in: modes,
+            width: width,
+            height: height,
+            preferHiDPI: preferHiDPI
+        )
         guard !candidates.isEmpty else { return nil }
 
         if let requested = refreshRate {
@@ -157,16 +153,32 @@ public enum ModeCatalog {
         height: Int,
         preferHiDPI: Bool? = nil
     ) -> [Double] {
-        let logical = deduplicated(modes).filter { $0.width == width && $0.height == height }
-        var candidates = logical
-        switch preferHiDPI {
-        case .some(true): candidates = logical.filter(\.isHiDPI)
-        case .some(false): candidates = logical.filter { !$0.isHiDPI }
-        case .none:
-            let bestArea = logical.map(\.pixelArea).max() ?? 0
-            candidates = logical.filter { $0.pixelArea == bestArea }
-        }
+        let candidates = candidates(
+            in: modes,
+            width: width,
+            height: height,
+            preferHiDPI: preferHiDPI
+        )
         let rates = Set(candidates.map { Int($0.refreshRate.rounded()) })
         return rates.sorted(by: >).map(Double.init)
+    }
+
+    /// Modes of one logical resolution, narrowed by the pixel-density preference.
+    private static func candidates(
+        in modes: [DisplayModeInfo],
+        width: Int,
+        height: Int,
+        preferHiDPI: Bool?
+    ) -> [DisplayModeInfo] {
+        let logical = deduplicated(modes).filter { $0.width == width && $0.height == height }
+        switch preferHiDPI {
+        case .some(true):
+            return logical.filter(\.isHiDPI)
+        case .some(false):
+            return logical.filter { !$0.isHiDPI }
+        case .none:
+            let bestArea = logical.map(\.pixelArea).max() ?? 0
+            return logical.filter { $0.pixelArea == bestArea }
+        }
     }
 }

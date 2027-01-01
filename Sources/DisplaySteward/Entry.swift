@@ -5,7 +5,7 @@ import Foundation
 /// Process entry point.
 ///
 /// The app bundle ships a single executable with two modes:
-/// - normal launch → run the AppKit menu bar app (`AppDelegate`);
+/// - normal launch → run the single-window AppKit app (`AppDelegate`);
 /// - `--watchdog <token>` → act as the crash-recovery watchdog for the parent
 ///   app without touching AppKit (see `Watchdog`).
 @main

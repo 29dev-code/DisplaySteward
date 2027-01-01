@@ -117,7 +117,7 @@ public struct DisplayInfo: Identifiable, Equatable, Sendable {
 
     public var kindLabel: String { isBuiltin ? "内建" : "外接" }
 
-    /// One-line summary used in CLI output and accessibility labels.
+    /// One-line summary used in diagnostics and accessibility labels.
     public var summaryLine: String {
         if isConnected {
             let mode = currentMode?.fullLabel ?? "未知分辨率"

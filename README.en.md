@@ -7,7 +7,7 @@
   </p>
   <p>
     macOS 13+ · Apple Silicon · MIT ·
-    <a href="https://github.com/29dev-code/DisplaySteward/releases/latest">v2.2.3</a>
+    <a href="https://github.com/29dev-code/DisplaySteward/releases/latest">v2.3.0</a>
   </p>
 </div>
 
@@ -22,7 +22,7 @@ DisplaySteward does a **soft disconnect**: a session-level CoreGraphics display 
 - **Opens straight into the controls** — a plain single-window app: double-click and every switch is right there. No menu bar icon, no shortcuts to memorise.
 - **Any display, on or off** — built-in and external alike, one switch toggles a soft disconnect; any connected non-main display can be made the main display in one click.
 - **Resolution and refresh rate chosen separately** — two first-level pop-up menus; click and every option is right there, no nested submenus.
-- **Stays ready in the Dock** — closing the window leaves the app running in the Dock (its built-in rules need a process to watch over things); click the Dock icon to reopen the window, and press <kbd>⌘</kbd><kbd>Q</kbd> to quit for real. Disconnected screens stay off until logout or reboot.
+- **Disappears into the background when you close it** — the window closes and the app keeps running for its built-in rules, with no Dock icon and no menu bar entry; launch it again from Applications, Spotlight or Finder to bring the window back, or press <kbd>⌘</kbd><kbd>Q</kbd> while the window is open to quit for real. Disconnected screens stay off until logout or reboot.
 - **The obvious things happen automatically, with nothing to configure** — the built-in display comes back when every external display is unplugged; displays closed earlier are re-disconnected after wake; plugging in an external display never turns the built-in one off behind your back — flip the switch yourself when you want it off.
 - **Never a black screen** — the last lit display cannot be disconnected; a crash/force-quit watchdog restores screens; an all-dark state is self-healed.
 - **Check for updates** — the footer checks GitHub for a newer release and offers a one-click jump to the release page.
@@ -70,14 +70,14 @@ Launching the app opens the main window (single window, scrollable and resizable
 - **Launch at login** — a system login item switch; the app must live in /Applications.
 - **Footer** — version number and "Check for Updates" (queries the latest GitHub Release, compares versions and answers in a dialog; if newer, opens the release page).
 
-Errors (a failed action, or no lit display that could not be self-healed) appear in a system alert instead of an inline banner, so the layout never shifts. <kbd>⌘</kbd><kbd>W</kbd> or the close button closes the window (the app keeps running in the Dock); <kbd>⌘</kbd><kbd>Q</kbd> quits.
+Errors (a failed action, or no lit display that could not be self-healed) appear in a system alert instead of an inline banner, so the layout never shifts. <kbd>⌘</kbd><kbd>W</kbd> or the close button closes the window (the app drops out of the Dock and menu bar while its safeguards keep running); press <kbd>⌘</kbd><kbd>Q</kbd> with the window open to quit.
 
 ### Does it need to keep running in the background?
 
-Yes — after you close the window the app stays in the Dock, because the built-in behaviours below need something running to watch over them. The display configuration itself is held by the system for the current login session, so quitting or keeping the app closed never changes the parked screens:
+Yes — but it stays out of your way: once the window closes the app keeps running invisibly in the background, with no Dock icon and no menu bar entry, because the built-in behaviours below need something running to watch over them. The display configuration itself is held by the system for the current login session, so quitting or keeping the app closed never changes the parked screens:
 
-- **Close the window**: the window goes away, the app stays in the Dock; click the Dock icon to reopen it. Disconnected screens stay disconnected.
-- **Quit (<kbd>⌘</kbd><kbd>Q</kbd>)**: the process exits and the watchdog exits quietly with it, without touching the screens; launch the app again to adjust things.
+- **Close the window**: the window goes away, the Dock icon and menu bar entry disappear, and the safeguards keep running in the background; launch the app again from Applications, Spotlight or Finder to bring the window back. Disconnected screens stay disconnected.
+- **Quit (<kbd>⌘</kbd><kbd>Q</kbd>)**: with the window open, press <kbd>⌘</kbd><kbd>Q</kbd>; the process exits and the watchdog exits quietly with it, without touching the screens; launch the app again to adjust things.
 
 ### Built-in behaviour (always on, nothing to configure)
 
@@ -109,7 +109,7 @@ Yes — after you close the window the app stays in the Dock, because the built-
 ## Development
 
 - `Sources/DisplayStewardCore` — core: display service (enumeration, park/unpark, main display, modes), mode catalogue, state store, private API bridge, watchdog logic, semantic version comparison;
-- `Sources/DisplaySteward` — AppKit single-window app: SwiftUI main window (display cards, resolution / refresh-rate menus, general options, footer update check), `SMAppService` login item, update checker (`UpdateChecker`), crash watchdog. The bundle holds a single executable: a normal launch starts the Dock-resident window app, `--watchdog <token>` turns it into the crash-recovery child process;
+- `Sources/DisplaySteward` — AppKit single-window app: SwiftUI main window (display cards, resolution / refresh-rate menus, general options, footer update check), `SMAppService` login item, update checker (`UpdateChecker`), crash watchdog. The bundle holds a single executable: a normal launch starts the single-window app (a regular Dock app while its window is open; once the window closes it runs in the background with no Dock icon or menu bar entry), `--watchdog <token>` turns it into the crash-recovery child process;
 - `Tools/make_icon.swift` — generates `icon.png` and `Resources/AppIcon.icns`;
 - `Tests/DisplayStewardCoreTests` — unit tests.
 
