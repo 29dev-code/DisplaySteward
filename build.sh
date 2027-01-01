@@ -8,7 +8,7 @@ cd "$(dirname "$0")"
 
 APP_NAME="DisplaySteward"
 BUNDLE_ID="cn.29dev.DisplaySteward"
-VERSION="${DISPLAYSTEWARD_VERSION:-1.0.0}"
+VERSION="${DISPLAYSTEWARD_VERSION:-1.0.1}"
 BUILD_NUMBER="${DISPLAYSTEWARD_BUILD_NUMBER:-1}"
 BUILD_ROOT="${DISPLAYSTEWARD_BUILD_DIR:-$HOME/Library/Caches/DisplaySteward}"
 APP="$BUILD_ROOT/$APP_NAME.app"
@@ -60,8 +60,6 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <string>13.0</string>
     <key>LSApplicationCategoryType</key>
     <string>public.app-category.utilities</string>
-    <key>LSUIElement</key>
-    <true/>
     <key>LSMultipleInstancesProhibited</key>
     <true/>
     <key>NSHighResolutionCapable</key>

@@ -1,6 +1,9 @@
 #!/usr/bin/env swift
 // 生成 DisplaySteward 的 icon.png（256）与 Resources/AppIcon.icns。
 // 用法（在仓库根目录）：swift Tools/make_icon.swift
+//
+// 图标概念（与 Spacedown 同一套语言：炭灰底 + 纯白线条）：
+// 一块亮着的显示屏（亮白描边 + 淡色玻璃底）叠在一台只剩暗描边的「已断开」显示屏前面。
 
 import AppKit
 import Foundation
@@ -31,67 +34,54 @@ func makeIcon(pixelSize: Int) -> NSBitmapImageRep? {
     cg.interpolationQuality = .high
 
     let s = CGFloat(pixelSize)
-    let inset = s * 0.06
-    let bgRect = NSRect(x: inset, y: inset, width: s - inset * 2, height: s - inset * 2)
-    let radius = bgRect.width * 0.235
-    let background = NSBezierPath(roundedRect: bgRect, xRadius: radius, yRadius: radius)
 
-    // Deep slate-blue gradient, echoing the popover's app glyph.
-    let top = NSColor(srgbRed: 0.34, green: 0.47, blue: 0.69, alpha: 1)
-    let bottom = NSColor(srgbRed: 0.10, green: 0.16, blue: 0.28, alpha: 1)
-    if let gradient = NSGradient(starting: top, ending: bottom) {
+    func color(_ r: CGFloat, _ g: CGFloat, _ b: CGFloat, _ a: CGFloat = 1) -> NSColor {
+        NSColor(srgbRed: r, green: g, blue: b, alpha: a)
+    }
+
+    func rounded(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, _ radius: CGFloat) -> NSBezierPath {
+        NSBezierPath(
+            roundedRect: NSRect(x: x * s, y: y * s, width: w * s, height: h * s),
+            xRadius: radius * s,
+            yRadius: radius * s
+        )
+    }
+
+    // MARK: Charcoal squircle (same tone as Spacedown's icon)
+
+    let inset: CGFloat = 0.05
+    let bgRect = NSRect(x: inset * s, y: inset * s, width: (1 - inset * 2) * s, height: (1 - inset * 2) * s)
+    let bgRadius = bgRect.width * 0.225
+    let background = NSBezierPath(roundedRect: bgRect, xRadius: bgRadius, yRadius: bgRadius)
+
+    if let gradient = NSGradient(
+        starting: color(0.262, 0.262, 0.271),
+        ending: color(0.165, 0.165, 0.176)
+    ) {
         gradient.draw(in: background, angle: -90)
     }
 
-    // Soft top sheen that fades smoothly toward the bottom.
-    if let sheen = NSGradient(
-        colors: [
-            NSColor.white.withAlphaComponent(0.15),
-            NSColor.white.withAlphaComponent(0.0),
-        ]
-    ) {
-        NSGraphicsContext.saveGraphicsState()
-        background.addClip()
-        sheen.draw(in: bgRect, angle: -90)
-        NSGraphicsContext.restoreGraphicsState()
-    }
+    let white = NSColor.white
 
-    // Subtle inner rim highlight.
-    let rim = NSBezierPath(
-        roundedRect: bgRect.insetBy(dx: s * 0.007, dy: s * 0.007),
-        xRadius: radius - s * 0.007,
-        yRadius: radius - s * 0.007
-    )
-    NSColor.white.withAlphaComponent(0.16).setStroke()
-    rim.lineWidth = s * 0.008
-    rim.stroke()
+    // MARK: Parked display (dim outline only)
 
-    // Glyph: the same SF Symbol used in the menu bar popover.
-    let symbolSize = s * 0.46
-    let config = NSImage.SymbolConfiguration(pointSize: symbolSize, weight: .semibold)
-        .applying(NSImage.SymbolConfiguration(paletteColors: [NSColor.white]))
-    if let symbol = NSImage(systemSymbolName: "display.2", accessibilityDescription: nil)?
-        .withSymbolConfiguration(config) {
-        let natural = symbol.size
-        let maxWidth = s * 0.52
-        let maxHeight = s * 0.42
-        let scale = min(maxWidth / max(natural.width, 1), maxHeight / max(natural.height, 1))
-        let drawSize = NSSize(width: natural.width * scale, height: natural.height * scale)
-        let rect = NSRect(
-            x: (s - drawSize.width) / 2,
-            y: (s - drawSize.height) / 2,
-            width: drawSize.width,
-            height: drawSize.height
-        )
-        let shadow = NSShadow()
-        shadow.shadowColor = NSColor.black.withAlphaComponent(0.30)
-        shadow.shadowBlurRadius = s * 0.022
-        shadow.shadowOffset = NSSize(width: 0, height: -s * 0.010)
-        NSGraphicsContext.saveGraphicsState()
-        shadow.set()
-        symbol.draw(in: rect, from: .zero, operation: .sourceOver, fraction: 1)
-        NSGraphicsContext.restoreGraphicsState()
-    }
+    let ghostScreen = rounded(0.135, 0.505, 0.40, 0.30, 0.062)
+    white.withAlphaComponent(0.36).setStroke()
+    ghostScreen.lineWidth = s * 0.028
+    ghostScreen.stroke()
+
+    // MARK: Lit display (bright outline, faint glass fill, solid stand)
+
+    let screen = rounded(0.325, 0.36, 0.54, 0.335, 0.07)
+    white.withAlphaComponent(0.10).setFill()
+    screen.fill()
+    white.setStroke()
+    screen.lineWidth = s * 0.042
+    screen.stroke()
+
+    white.setFill()
+    rounded(0.552, 0.276, 0.086, 0.105, 0.0).fill()          // neck
+    rounded(0.4525, 0.228, 0.285, 0.052, 0.026).fill()       // base pill
 
     NSGraphicsContext.restoreGraphicsState()
     return rep

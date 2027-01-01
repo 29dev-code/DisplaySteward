@@ -7,7 +7,7 @@
   </p>
   <p>
     macOS 13+ · Apple Silicon · MIT ·
-    <a href="https://github.com/29dev-code/DisplaySteward/releases/latest">v1.0.0</a>
+    <a href="https://github.com/29dev-code/DisplaySteward/releases/latest">v1.0.1</a>
   </p>
 </div>
 
@@ -24,7 +24,7 @@ DisplaySteward 做的是「软断开」：用 CoreGraphics 的会话级显示配
 - **自动规则** —— 接入外接屏时自动断开内建屏；外接屏全拔掉时自动恢复内建屏；睡眠唤醒后重新应用当前场景。
 - **全局快捷键** —— 默认 <kbd>⌃</kbd><kbd>⌥</kbd><kbd>⌘</kbd><kbd>B</kbd> / <kbd>E</kbd> / <kbd>R</kbd>，可在设置里重录，无需辅助功能权限。
 - **不会黑屏** —— 最后一块亮着的屏幕不可断开；退出、强退、崩溃都会自动恢复。
-- **纯界面操作** —— 所有功能都在菜单栏面板和设置窗口里点选完成，不需要打开终端。
+- **纯界面操作** —— 图标常驻菜单栏，同时出现在程序坞；所有功能都在面板和设置窗口里点选完成，不需要打开终端。
 
 ## 预览
 
@@ -59,7 +59,7 @@ DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer swift test --disable-sa
 
 ### 菜单栏面板
 
-点菜单栏图标弹出面板：
+点菜单栏图标（或程序坞里的图标，或再次双击 App）弹出面板；启动时面板也会自动出现一次。
 
 - **场景**：`仅外接屏` / `双屏扩展` / `全部恢复`。当前场景会高亮。
 - **显示器卡片**：每块屏一行 —— 右上角开关即断开/重连；下方菜单可切换分辨率与刷新率；非主屏的已连接屏幕会出现「设为主屏」。
@@ -110,7 +110,7 @@ DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer swift test --disable-sa
 ## 开发
 
 - `Sources/DisplayStewardCore` —— 核心：显示服务（枚举、断开/重连、主屏、模式、场景）、模式目录、状态存储、私有接口桥、看门狗逻辑；
-- `Sources/DisplaySteward` —— 菜单栏应用（SwiftUI `MenuBarExtra` + AppKit 弹层菜单、Carbon 热键、登录项）。App 包里只有一个可执行文件：正常启动是菜单栏应用，带 `--watchdog <令牌>` 参数启动时充当崩溃看门狗子进程；
+- `Sources/DisplaySteward` —— AppKit 应用（`NSStatusItem` + `NSPopover` 承载 SwiftUI 面板、Carbon 热键、登录项）。App 包里只有一个可执行文件：正常启动是菜单栏 / 程序坞应用，带 `--watchdog <令牌>` 参数启动时充当崩溃看门狗子进程；
 - `Tools/make_icon.swift` —— 生成 `icon.png` 与 `Resources/AppIcon.icns`；
 - `Tests/DisplayStewardCoreTests` —— 单元测试。
 

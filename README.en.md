@@ -7,7 +7,7 @@
   </p>
   <p>
     macOS 13+ · Apple Silicon · MIT ·
-    <a href="https://github.com/29dev-code/DisplaySteward/releases/latest">v1.0.0</a>
+    <a href="https://github.com/29dev-code/DisplaySteward/releases/latest">v1.0.1</a>
   </p>
 </div>
 
@@ -24,7 +24,7 @@ DisplaySteward does a **soft disconnect**: a session-level CoreGraphics display 
 - **Automation rules** — disconnect the built-in display when an external one arrives; restore it when every external display is unplugged; re-apply the current scene after wake.
 - **Global hot keys** — defaults <kbd>⌃</kbd><kbd>⌥</kbd><kbd>⌘</kbd><kbd>B</kbd> / <kbd>E</kbd> / <kbd>R</kbd>, re-recordable in Settings, no Accessibility permission needed.
 - **Never a black screen** — the last lit display cannot be disconnected; quitting, force-quitting or crashing all restore it.
-- **Menu bar only** — everything is done from the panel and Settings; no terminal required.
+- **UI only** — lives in both the menu bar and the Dock; everything is done from the panel and Settings; no terminal required.
 
 ## Preview
 
@@ -58,6 +58,8 @@ DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer swift test --disable-sa
 ## Usage
 
 ### Menu bar panel
+
+Click the menu bar icon (or the Dock icon, or open the app again) to show the panel — a fresh launch shows it automatically.
 
 - **Scenes** — Only external / Extend / Restore all; the active one is highlighted.
 - **Display cards** — top-right switch disconnects / reconnects; the pop-up menu picks resolution and refresh rate; connected non-main displays offer "Set as main".
@@ -106,7 +108,7 @@ Manual actions (panel or hot keys) are respected and do not re-trigger "auto dis
 ## Development
 
 - `Sources/DisplayStewardCore` — core: display service, mode catalogue, state store, private API bridge, watchdog logic;
-- `Sources/DisplaySteward` — menu bar app (SwiftUI `MenuBarExtra` + AppKit pop-up menus, Carbon hot keys, login item). The bundle holds a single executable: a normal launch starts the menu bar app, `--watchdog <token>` turns it into the crash-recovery child process;
+- `Sources/DisplaySteward` — AppKit app (`NSStatusItem` + `NSPopover` hosting the SwiftUI panel, Carbon hot keys, login item). The bundle holds a single executable: a normal launch starts the menu bar / Dock app, `--watchdog <token>` turns it into the crash-recovery child process;
 - `Tools/make_icon.swift` — generates `icon.png` and `Resources/AppIcon.icns`;
 - `Tests/DisplayStewardCoreTests` — unit tests.
 

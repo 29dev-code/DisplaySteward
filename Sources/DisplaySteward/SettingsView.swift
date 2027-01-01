@@ -1,8 +1,13 @@
 import DisplayStewardCore
 import SwiftUI
 
+/// Settings window — plain, typography-led layout in the same spirit as
+/// Spacedown's settings screen: centered app icon, name and tagline on top,
+/// a single narrow column of native-looking rows, and a quiet footer.
 struct SettingsView: View {
     @ObservedObject var model: AppModel
+
+    private static let columnWidth: CGFloat = 392
 
     private var launchBinding: Binding<Bool> {
         Binding(
@@ -12,11 +17,13 @@ struct SettingsView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 13) {
-                header
+        VStack(spacing: 0) {
+            header
+                .padding(.top, 26)
+                .padding(.bottom, 24)
 
-                SettingsCard("通用") {
+            VStack(alignment: .leading, spacing: 22) {
+                section("通用") {
                     SettingToggleRow(
                         title: "登录时自动启动",
                         subtitle: "登录 macOS 后在后台运行 DisplaySteward。应用需位于“应用程序”文件夹。",
@@ -27,11 +34,11 @@ struct SettingsView: View {
                             .font(.system(size: 11))
                             .foregroundStyle(.orange)
                             .fixedSize(horizontal: false, vertical: true)
-                            .padding(.bottom, 9)
+                            .padding(.bottom, 8)
                     }
                 }
 
-                SettingsCard("自动化") {
+                section("自动化") {
                     SettingToggleRow(
                         title: "连接外接屏时自动断开内建屏",
                         subtitle: "当新的外接显示器接入时，自动断开内建显示屏，仅保留外接屏。",
@@ -49,7 +56,7 @@ struct SettingsView: View {
                     )
                 }
 
-                SettingsCard("全局快捷键") {
+                section("全局快捷键") {
                     ForEach(HotKeyAction.allCases, id: \.self) { action in
                         HotKeyRow(model: model, action: action)
                     }
@@ -57,32 +64,16 @@ struct SettingsView: View {
                         .font(.system(size: 11))
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
-                        .padding(.top, 1)
-                        .padding(.bottom, 9)
-                }
-
-                SettingsCard("关于") {
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack(spacing: 6) {
-                            Text("DisplaySteward")
-                                .font(.system(size: 13, weight: .semibold))
-                                .foregroundStyle(.primary)
-                            Badge(text: "1.0.0")
-                            Badge(text: "MIT")
-                            Spacer(minLength: 0)
-                        }
-                        Text("免费、开源的 macOS 菜单栏显示器管家：软断开与重连、场景预设、自动化规则、快捷键与命令行工具。")
-                        Text("断开仅对当前登录会话生效，重启或注销后自动恢复；登录界面与开机早期仍会显示内建屏。显示管理使用系统私有接口 CGSConfigureDisplayEnabled，不适用于 Mac App Store。")
-                    }
-                    .font(.system(size: 11.5))
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.vertical, 9)
+                        .padding(.top, 4)
                 }
             }
-            .padding(16)
+            .frame(width: Self.columnWidth, alignment: .leading)
+
+            footer
+                .padding(.top, 26)
+                .padding(.bottom, 20)
         }
-        .frame(width: 540, height: 700)
+        .padding(.horizontal, 44)
         .background(Color(nsColor: .windowBackgroundColor))
         .onAppear {
             model.refreshLaunchAtLoginState()
@@ -95,18 +86,42 @@ struct SettingsView: View {
     }
 
     private var header: some View {
-        HStack(spacing: 12) {
-            AppGlyph(size: 36)
-            VStack(alignment: .leading, spacing: 2) {
-                Text("DisplaySteward")
-                    .font(.system(size: 18, weight: .semibold))
-                Text("显示器管家 · 设置")
-                    .font(.system(size: 11.5))
-                    .foregroundStyle(.secondary)
-            }
-            Spacer(minLength: 0)
+        VStack(spacing: 0) {
+            AppGlyph(size: 84)
+            Text("DisplaySteward")
+                .font(.system(size: 24, weight: .semibold))
+                .padding(.top, 12)
+            Text("显示器管家 · 把不用的屏幕收起来，只留下正在用的那一块")
+                .font(.system(size: 12.5))
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .padding(.top, 4)
         }
-        .padding(.bottom, 2)
+    }
+
+    private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(title)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(.secondary)
+                .padding(.bottom, 4)
+            content()
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var footer: some View {
+        VStack(spacing: 8) {
+            Text("版本 \(AppInfo.version) · MIT 许可")
+                .font(.system(size: 11))
+                .foregroundStyle(.tertiary)
+            Text("免费开源。断开仅对当前登录会话生效，重启或注销后自动恢复；登录界面与开机早期仍会显示内建屏。显示管理使用系统私有接口 CGSConfigureDisplayEnabled，不适用于 Mac App Store。")
+                .font(.system(size: 11))
+                .foregroundStyle(.tertiary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(width: Self.columnWidth)
+        }
     }
 }
 
@@ -133,20 +148,20 @@ private struct HotKeyRow: View {
     }
 
     private var buttonForeground: Color {
-        if isRecording { return .accentColor }
+        if isRecording { return .primary }
         if isFailed { return .orange }
         if model.hotKeys[action] == nil { return .secondary }
         return Color.primary.opacity(0.85)
     }
 
     private var buttonBackground: Color {
-        if isRecording { return Color.accentColor.opacity(0.15) }
+        if isRecording { return Color.primary.opacity(0.12) }
         if isFailed { return Color.orange.opacity(0.10) }
         return Color.primary.opacity(hovering ? 0.09 : 0.055)
     }
 
     private var buttonBorder: Color {
-        if isRecording { return Color.accentColor.opacity(0.55) }
+        if isRecording { return Color.primary.opacity(0.45) }
         if isFailed { return Color.orange.opacity(0.45) }
         return Color.primary.opacity(0.08)
     }

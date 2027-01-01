@@ -1,7 +1,16 @@
+import AppKit
 import DisplayStewardCore
 import SwiftUI
 
 // MARK: - Shared visual language
+
+enum AppInfo {
+    /// Marketing version from Info.plist (falls back to the source default when
+    /// running outside a bundle, e.g. during development snapshots).
+    static var version: String {
+        (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "1.0.1"
+    }
+}
 
 extension BuiltinScene {
     var symbolName: String {
@@ -34,12 +43,12 @@ struct Badge: View {
     var body: some View {
         Text(text)
             .font(.system(size: 9.5, weight: .semibold))
-            .foregroundStyle(prominent ? Color.accentColor : Color.secondary)
+            .foregroundStyle(prominent ? Color.primary.opacity(0.9) : Color.secondary)
             .padding(.horizontal, 5.5)
             .padding(.vertical, 2)
             .background(
                 Capsule(style: .continuous)
-                    .fill(prominent ? Color.accentColor.opacity(0.14) : Color.primary.opacity(0.065))
+                    .fill(Color.primary.opacity(prominent ? 0.11 : 0.06))
             )
             .fixedSize()
     }
@@ -52,7 +61,7 @@ struct StatusBanner: View {
         HStack(alignment: .top, spacing: 7) {
             Image(systemName: message.isError ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
                 .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(message.isError ? Color.orange : Color.accentColor)
+                .foregroundStyle(message.isError ? Color.orange : Color.primary.opacity(0.72))
                 .padding(.top, 0.5)
             Text(message.text)
                 .font(.system(size: 11.5, weight: .medium))
@@ -64,7 +73,7 @@ struct StatusBanner: View {
         .padding(.vertical, 8)
         .background(
             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill((message.isError ? Color.orange : Color.accentColor).opacity(0.11))
+                .fill(message.isError ? Color.orange.opacity(0.11) : Color.primary.opacity(0.06))
         )
     }
 }
@@ -98,14 +107,14 @@ struct DSCapsuleButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(size: 11.5, weight: .medium))
-            .foregroundStyle(prominent ? Color.accentColor : Color.primary.opacity(0.82))
+            .foregroundStyle(prominent ? Color.primary : Color.primary.opacity(0.82))
             .padding(.horizontal, 9)
             .padding(.vertical, 4.5)
             .background(
                 Capsule(style: .continuous)
-                    .fill(prominent
-                          ? Color.accentColor.opacity(configuration.isPressed ? 0.22 : 0.14)
-                          : Color.primary.opacity(configuration.isPressed ? 0.11 : 0.065))
+                    .fill(Color.primary.opacity(prominent
+                          ? (configuration.isPressed ? 0.20 : 0.12)
+                          : (configuration.isPressed ? 0.11 : 0.065)))
             )
             .contentShape(Capsule(style: .continuous))
             .opacity(configuration.isPressed ? 0.86 : 1)
@@ -130,16 +139,14 @@ struct SceneTile: View {
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 10)
-            .foregroundStyle(isActive ? Color.accentColor : Color.primary.opacity(hovering ? 0.95 : 0.76))
+            .foregroundStyle(isActive ? Color.primary : Color.primary.opacity(hovering ? 0.95 : 0.72))
             .background(
                 RoundedRectangle(cornerRadius: 11, style: .continuous)
-                    .fill(isActive
-                          ? Color.accentColor.opacity(0.15)
-                          : Color.primary.opacity(hovering ? 0.075 : 0.045))
+                    .fill(Color.primary.opacity(isActive ? 0.12 : (hovering ? 0.075 : 0.045)))
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 11, style: .continuous)
-                    .strokeBorder(isActive ? Color.accentColor.opacity(0.35) : Color.clear, lineWidth: 1)
+                    .strokeBorder(Color.primary.opacity(isActive ? 0.24 : 0), lineWidth: 1)
             )
             .contentShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
         }
@@ -173,58 +180,21 @@ extension View {
     }
 }
 
+/// The app icon itself (charcoal squircle, white display glyph from
+/// `Tools/make_icon.swift`) — keeps in-app branding identical to the Dock icon.
 struct AppGlyph: View {
     var size: CGFloat = 32
 
     var body: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: size * 0.28, style: .continuous)
-                .fill(
-                    LinearGradient(
-                        colors: [Color.accentColor.opacity(0.95), Color.accentColor.opacity(0.62)],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                )
-            Image(systemName: "display.2")
-                .font(.system(size: size * 0.44, weight: .semibold))
-                .foregroundStyle(.white)
-        }
-        .frame(width: size, height: size)
+        Image(nsImage: NSApp.applicationIconImage)
+            .resizable()
+            .interpolation(.high)
+            .frame(width: size, height: size)
+            .accessibilityHidden(true)
     }
 }
 
 // MARK: - Settings building blocks
-
-struct SettingsCard<Content: View>: View {
-    let title: String
-    let content: Content
-
-    init(_ title: String, @ViewBuilder content: () -> Content) {
-        self.title = title
-        self.content = content()
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            SectionLabel(title)
-            VStack(alignment: .leading, spacing: 0) {
-                content
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 2)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(
-                RoundedRectangle(cornerRadius: 13, style: .continuous)
-                    .fill(Color.primary.opacity(0.045))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 13, style: .continuous)
-                    .strokeBorder(Color.primary.opacity(0.07), lineWidth: 1)
-            )
-        }
-    }
-}
 
 struct SettingToggleRow: View {
     let title: String

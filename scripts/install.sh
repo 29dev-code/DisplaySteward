@@ -71,5 +71,5 @@ ditto "$MNT/$APP.app" "/Applications/$APP.app"
 # 终端下载本来就没有这个标记；存在时清一遍，不存在时 xattr 报错可忽略
 xattr -dr com.apple.quarantine "/Applications/$APP.app" 2>/dev/null || true
 
-echo "==> 完成。启动后图标会出现在菜单栏（不在程序坞）"
+echo "==> 完成，已启动"
 open -a "/Applications/$APP.app"

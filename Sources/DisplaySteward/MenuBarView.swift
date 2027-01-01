@@ -2,26 +2,11 @@ import AppKit
 import DisplayStewardCore
 import SwiftUI
 
-// MARK: - Menu bar label
-
-struct MenuBarLabel: View {
-    @ObservedObject var model: AppModel
-
-    var body: some View {
-        Image(systemName: symbolName)
-    }
-
-    private var symbolName: String {
-        let connected = model.displays.filter(\.isConnected).count
-        return connected >= 2 ? "display.2" : "display"
-    }
-}
-
-// MARK: - Popover
+// MARK: - Panel
 
 struct MenuBarView: View {
     @ObservedObject var model: AppModel
-    @Environment(\.openWindow) private var openWindow
+    var onOpenSettings: () -> Void = {}
 
     private var connectedCount: Int {
         model.displays.filter(\.isConnected).count
@@ -69,7 +54,7 @@ struct MenuBarView: View {
             }
             Spacer(minLength: 8)
             DSIconButton(systemName: "gearshape", help: "设置") {
-                openSettings()
+                onOpenSettings()
             }
             DSIconButton(systemName: "power", help: "退出 DisplaySteward") {
                 NSApp.terminate(nil)
@@ -85,13 +70,6 @@ struct MenuBarView: View {
             return "\(connectedCount) 块显示屏已连接"
         }
         return "\(connectedCount) / \(model.displays.count) 块显示屏已连接"
-    }
-
-    private func openSettings() {
-        openWindow(id: "settings")
-        DispatchQueue.main.async {
-            NSApp.activate(ignoringOtherApps: true)
-        }
     }
 
     // MARK: Scenes
@@ -180,7 +158,7 @@ struct MenuBarView: View {
                     .font(.system(size: 11.5))
                     .foregroundStyle(.secondary)
                 Spacer(minLength: 8)
-                Text("v1.0.0")
+                Text("v\(AppInfo.version)")
                     .font(.system(size: 10.5))
                     .foregroundStyle(.tertiary)
             }
@@ -257,10 +235,10 @@ private struct DisplayCard: View {
     private var statusDot: some View {
         ZStack {
             Circle()
-                .fill(display.isConnected ? Color.accentColor.opacity(0.16) : Color.primary.opacity(0.07))
+                .fill(Color.primary.opacity(display.isConnected ? 0.16 : 0.07))
                 .frame(width: 18, height: 18)
             Circle()
-                .fill(display.isConnected ? Color.accentColor : Color.secondary.opacity(0.5))
+                .fill(display.isConnected ? Color.primary.opacity(0.85) : Color.secondary.opacity(0.45))
                 .frame(width: 7, height: 7)
         }
         .padding(.top, 1)
