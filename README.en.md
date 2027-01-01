@@ -7,7 +7,7 @@
   </p>
   <p>
     macOS 13+ · Apple Silicon · MIT ·
-    <a href="https://github.com/29dev-code/DisplaySteward/releases/latest">v2.1.0</a>
+    <a href="https://github.com/29dev-code/DisplaySteward/releases/latest">v2.2.0</a>
   </p>
 </div>
 
@@ -22,10 +22,10 @@ DisplaySteward does a **soft disconnect**: a session-level CoreGraphics display 
 - **Opens straight into the controls** — a plain single-window app: double-click and every switch is right there. No menu bar icon, no shortcuts to memorise.
 - **Any display, on or off** — built-in and external alike, one switch toggles a soft disconnect; any connected non-main display can be made the main display in one click.
 - **Resolution and refresh rate chosen separately** — two first-level pop-up menus; click and every option is right there, no nested submenus.
-- **Use it and leave** — close the window and the app quits; it does not need to run in the background. Disconnected screens stay off until logout or reboot.
-- **Automation rules (optional)** — disconnect the built-in display when an external one arrives; restore it when every external display is unplugged; re-disconnect previously closed displays after wake. Only when at least one rule is on does the app stay resident after its window closes.
+- **Stays ready in the Dock** — closing the window leaves the app running in the Dock (its built-in rules need a process to watch over things); click the Dock icon to reopen the window, and press <kbd>⌘</kbd><kbd>Q</kbd> to quit for real. Disconnected screens stay off until logout or reboot.
+- **The obvious things happen automatically, with nothing to configure** — the built-in display comes back when every external display is unplugged; displays closed earlier are re-disconnected after wake; plugging in an external display never turns the built-in one off behind your back — flip the switch yourself when you want it off.
 - **Never a black screen** — the last lit display cannot be disconnected; a crash/force-quit watchdog restores screens; an all-dark state is self-healed.
-- **Check for updates & reset** — the footer checks GitHub for a newer release, and resets everything (reconnect all displays, turn off every rule and launch at login) when you need a clean slate.
+- **Check for updates & reset** — the footer checks GitHub for a newer release, and resets everything (reconnect all displays, turn off launch at login) when you need a clean slate.
 
 ## Preview
 
@@ -62,31 +62,30 @@ DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer swift test --disable-sa
 
 Launching the app opens the main window (single window, scrollable and resizable):
 
-- **Displays** — "Rescan" sits on the right of the section header (manual refresh; hot-plug is detected automatically). Each display gets a card: name with Main / Built-in / External / Mirrored badges, and the switch on the right disconnects / reconnects.
+- **Displays** — "Rescan" sits on the right of the section header: it re-reads displays and their mode lists, re-checks the display state right away (e.g. restores the built-in display immediately if the external one is gone) and briefly turns into "✓ Refreshed" as feedback. It is rarely needed — hot-plug is detected automatically. Each display gets a card: name with Main / Built-in / External / Mirrored badges, and the switch on the right disconnects / reconnects.
   - Connected displays: two separate pill pop-up menus pick **resolution** and **refresh rate** (everything in one flat list, no submenus); connected non-main displays also offer "Set as main".
   - Disconnected displays: the card stays in the list, dimmed, marked "Disconnected · flip the switch on the right to reconnect".
-- **Automation** — three optional rules, all off by default, each explained in one line.
 - **General** — Launch at login (a system login item; the app must live in /Applications).
-- **Footer** — version number, "Check for Updates" (queries the latest GitHub Release, compares versions and answers in a dialog; if newer, opens the release page) and "Reset Configuration" (after confirmation, reconnects every display and turns off all rules and launch at login).
+- **Footer** — version number, "Check for Updates" (queries the latest GitHub Release, compares versions and answers in a dialog; if newer, opens the release page) and "Reset Configuration" (after confirmation, reconnects every display and turns off launch at login).
 
-Errors (a failed action, or no lit display that could not be self-healed) appear in a system alert instead of an inline banner, so the layout never shifts. Close the window with <kbd>⌘</kbd><kbd>W</kbd> or the close button.
+Errors (a failed action, or no lit display that could not be self-healed) appear in a system alert instead of an inline banner, so the layout never shifts. <kbd>⌘</kbd><kbd>W</kbd> or the close button closes the window (the app keeps running in the Dock); <kbd>⌘</kbd><kbd>Q</kbd> quits.
 
 ### Does it need to keep running in the background?
 
-No. The display configuration is held by the system for the current login session:
+Yes — after you close the window the app stays in the Dock, because the built-in behaviours below need something running to watch over them. The display configuration itself is held by the system for the current login session, so quitting or keeping the app closed never changes the parked screens:
 
-- **With every automation rule off** (default): closing the window quits the app. Disconnected displays stay disconnected — nothing is restored. Reopen the app to adjust things, flip the display's switch back on, or use "Reset Configuration" in the footer.
-- **With any automation rule on**: rules need a process to run them, so after the window closes the app stays in the Dock and keeps running in the background; click the Dock icon to reopen the window. Turn every rule off and closing the window quits again.
+- **Close the window**: the window goes away, the app stays in the Dock; click the Dock icon to reopen it. Disconnected screens stay disconnected.
+- **Quit (<kbd>⌘</kbd><kbd>Q</kbd>)**: the process exits and the watchdog exits quietly with it, without touching the screens; launch the app again to adjust things or use "Reset Configuration" in the footer.
 
-### Automation
+### Built-in behaviour (always on, nothing to configure)
 
-| Toggle | Default | Behaviour |
-|---|---|---|
-| Disconnect built-in when an external display connects | Off | Disconnects the built-in display when a new external display arrives; turning it on with an external already attached applies immediately |
-| Restore built-in when all externals disconnect | Off | Lights the built-in display again once every external display is gone |
-| Restore display setup after sleep/wake | Off | After wake, re-disconnects the displays that were closed (parked) before, with retries |
-
-Manual actions in the main window (e.g. switching the built-in display back on) are respected and do not re-trigger "auto disconnect".
+| Behaviour | What it does |
+|---|---|
+| Restore built-in when every external display is gone | As soon as no external display is online, the built-in display is lit again — no switch needed |
+| Restore display setup after sleep/wake | After wake, displays that were closed (parked) are re-disconnected automatically |
+| Never a black screen | The last lit display cannot be disconnected; if nothing is lit at all, it lights a display again with retries |
+| No automatic disconnect | Plugging in an external display never turns the built-in one off for you — flip the card's switch when you want it off |
+| Rescan | Re-reads displays and modes and re-checks the display state immediately |
 
 ## Safety
 
@@ -101,18 +100,18 @@ Manual actions in the main window (e.g. switching the built-in display back on) 
 
 - **Current login session only** — the soft disconnect does not survive a reboot or logout; the login window and early boot still show the built-in display (no pre-login driver-level blanking).
 - **Private API** — disconnect/reconnect uses `CGSConfigureDisplayEnabled` resolved at runtime via `dlsym` (with a clear error if missing). Not suitable for the Mac App Store.
-- **Don't run competing automation** — if BetterDisplay or similar tools also auto-disconnect the built-in display, they may fight; keep only one.
+- **Don't run competing auto-disconnect** — if BetterDisplay or similar tools also auto-disconnect the built-in display, they may fight; keep only one.
 - **Built and tested on Apple Silicon only** (macOS 13+), no Intel build; building from source needs full Xcode (SwiftUI macros ship with Xcode).
 - Resolution choices come from the system; whether a HiDPI mode is available depends on the display.
 
 ## Development
 
 - `Sources/DisplayStewardCore` — core: display service (enumeration, park/unpark, main display, modes), mode catalogue, state store, private API bridge, watchdog logic, semantic version comparison;
-- `Sources/DisplaySteward` — AppKit single-window app: SwiftUI main window (display cards, resolution / refresh-rate menus, automation and general options, footer update check / reset), `SMAppService` login item, update checker (`UpdateChecker`), crash watchdog. The bundle holds a single executable: a normal launch starts the Dock/window app, `--watchdog <token>` turns it into the crash-recovery child process;
+- `Sources/DisplaySteward` — AppKit single-window app: SwiftUI main window (display cards, resolution / refresh-rate menus, general options, footer update check / reset), `SMAppService` login item, update checker (`UpdateChecker`), crash watchdog. The bundle holds a single executable: a normal launch starts the Dock-resident window app, `--watchdog <token>` turns it into the crash-recovery child process;
 - `Tools/make_icon.swift` — generates `icon.png` and `Resources/AppIcon.icns`;
 - `Tests/DisplayStewardCoreTests` — unit tests.
 
-UI inspection: `DISPLAYSTEWARD_PREVIEW=main` opens the main window content in a regular window (automation and watchdog disabled); pair with `DISPLAYSTEWARD_PREVIEW_SNAPSHOT=/tmp/x.png`, `DISPLAYSTEWARD_PREVIEW_APPEARANCE=dark|light`, `DISPLAYSTEWARD_PREVIEW_EXIT=1` to dump it as PNG.
+UI inspection: `DISPLAYSTEWARD_PREVIEW=main` opens the main window content in a regular window (built-in safeguards and watchdog disabled); pair with `DISPLAYSTEWARD_PREVIEW_SNAPSHOT=/tmp/x.png`, `DISPLAYSTEWARD_PREVIEW_APPEARANCE=dark|light`, `DISPLAYSTEWARD_PREVIEW_EXIT=1` to dump it as PNG.
 
 ## License
 

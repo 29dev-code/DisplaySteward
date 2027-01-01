@@ -5,7 +5,7 @@ import DisplayStewardCore
 import Foundation
 
 /// Application state and orchestration: display refresh, user actions,
-/// optional background automation rules, launch-at-login and the crash watchdog.
+/// built-in safeguards, launch-at-login and the crash watchdog.
 /// All members are used from the main thread.
 final class AppModel: ObservableObject {
     static let shared = AppModel()
@@ -19,48 +19,6 @@ final class AppModel: ObservableObject {
     /// window layout never shifts.
     @Published var errorMessage: String?
 
-    /// Automation is opt-in. Each rule only runs while the app is alive, so
-    /// turning any of them on is what keeps the app resident after its window
-    /// is closed.
-    @Published var autoDisconnectBuiltinOnExternal: Bool {
-        didSet {
-            guard oldValue != autoDisconnectBuiltinOnExternal else { return }
-            settings.autoDisconnectBuiltinOnExternal = autoDisconnectBuiltinOnExternal
-            guard !isShuttingDown else { return }
-            if autoDisconnectBuiltinOnExternal {
-                forceAutoDisconnectCheck = true
-                scheduleEvaluation(after: 0.25)
-            } else {
-                forceAutoDisconnectCheck = false
-            }
-        }
-    }
-
-    @Published var autoRestoreBuiltinOnUnplug: Bool {
-        didSet {
-            guard oldValue != autoRestoreBuiltinOnUnplug else { return }
-            settings.autoRestoreBuiltinOnUnplug = autoRestoreBuiltinOnUnplug
-            guard !isShuttingDown else { return }
-            if autoRestoreBuiltinOnUnplug {
-                scheduleEvaluation(after: 0.25)
-            }
-        }
-    }
-
-    @Published var reapplySceneAfterWake: Bool {
-        didSet {
-            guard oldValue != reapplySceneAfterWake else { return }
-            settings.reapplySceneAfterWake = reapplySceneAfterWake
-        }
-    }
-
-    /// True when at least one automation rule is enabled. The app only stays
-    /// alive after its window closes in that case; otherwise closing the window
-    /// quits it and the display configuration simply persists.
-    var requiresBackgroundResident: Bool {
-        autoDisconnectBuiltinOnExternal || autoRestoreBuiltinOnUnplug || reapplySceneAfterWake
-    }
-
     // MARK: - Private state
 
     private let settings = AppSettings.shared
@@ -68,9 +26,6 @@ final class AppModel: ObservableObject {
     private var started = false
     private var previewOnly = false
     private var isShuttingDown = false
-
-    private var lastExternalIDs: Set<CGDirectDisplayID>?
-    private var forceAutoDisconnectCheck = false
 
     private var refreshWork: DispatchWorkItem?
     private var evaluateWork: DispatchWorkItem?
@@ -82,12 +37,6 @@ final class AppModel: ObservableObject {
     private var watchdogPipe: Pipe?
     private var watchdogToken: String?
 
-    private init() {
-        autoDisconnectBuiltinOnExternal = settings.autoDisconnectBuiltinOnExternal
-        autoRestoreBuiltinOnUnplug = settings.autoRestoreBuiltinOnUnplug
-        reapplySceneAfterWake = settings.reapplySceneAfterWake
-    }
-
     // MARK: - Lifecycle
 
     func start() {
@@ -96,20 +45,18 @@ final class AppModel: ObservableObject {
 
         refreshDisplays()
         rememberDesiredLayout()
-        lastExternalIDs = currentExternalIDs()
-        forceAutoDisconnectCheck = autoDisconnectBuiltinOnExternal && !currentExternalIDs().isEmpty
 
         registerReconfigurationCallback()
         installWorkspaceObservers()
         refreshLaunchAtLoginState()
         startWatchdog()
 
-        // Apply launch-time rules once things have settled.
+        // Run the safeguards once things have settled after launch.
         scheduleEvaluation(after: 1.0)
     }
 
     /// Visual preview mode used during development (`DISPLAYSTEWARD_PREVIEW`):
-    /// loads display state without starting automation or the watchdog.
+    /// loads display state without starting safeguards or the watchdog.
     func startPreview() {
         guard !started else { return }
         started = true
@@ -173,8 +120,11 @@ final class AppModel: ObservableObject {
         return snap
     }
 
+    /// Re-reads displays and their mode lists, then re-runs the safeguards
+    /// (e.g. restores the built-in display if every external one is gone).
     func rescan() {
         refreshDisplays()
+        scheduleEvaluation(after: 0.05)
     }
 
     // MARK: - User actions
@@ -235,7 +185,6 @@ final class AppModel: ObservableObject {
 
         // A deliberate user action overrides any pending automatic evaluation.
         evaluateWork?.cancel()
-        forceAutoDisconnectCheck = false
 
         let outcome = action()
         if outcome.ok {
@@ -246,24 +195,21 @@ final class AppModel: ObservableObject {
         }
         refreshDisplays()
         rememberDesiredLayout()
-        lastExternalIDs = currentExternalIDs()
     }
 
-    /// Restores the app to a clean default: every display lit, all automation
-    /// off, login item removed, and the remembered layout cleared.
+    /// Restores the app to a clean default: every display lit, login item
+    /// removed, and the remembered layout cleared.
     func resetConfiguration() {
         guard !isShuttingDown else { return }
         evaluateWork?.cancel()
-        forceAutoDisconnectCheck = false
 
-        autoDisconnectBuiltinOnExternal = false
-        autoRestoreBuiltinOnUnplug = false
-        reapplySceneAfterWake = false
+        if launchAtLogin {
+            setLaunchAtLogin(false)
+        }
 
         let outcome = service.restoreAll()
         refreshDisplays()
         settings.desiredParkedDisplayIDs = []
-        lastExternalIDs = currentExternalIDs()
 
         if outcome.ok {
             errorMessage = nil
@@ -271,14 +217,6 @@ final class AppModel: ObservableObject {
             NSSound.beep()
             errorMessage = outcome.message
         }
-
-        if launchAtLogin {
-            setLaunchAtLogin(false)
-        }
-    }
-
-    private func currentExternalIDs() -> Set<CGDirectDisplayID> {
-        Set(displays.filter { !$0.isBuiltin && $0.isConnected }.map(\.id))
     }
 
     /// Records which displays are currently switched off, so the wake rule can
@@ -342,21 +280,16 @@ final class AppModel: ObservableObject {
         // Re-park every display the user had switched off that the system may
         // have switched back on across sleep. `setEnabled` keeps the last-lit
         // guard, so this can never turn everything dark.
-        if reapplySceneAfterWake {
-            let desired = Set(settings.desiredParkedDisplayIDs.compactMap { CGDirectDisplayID($0) })
-            let toPark = snap.displays.filter { $0.isConnected && desired.contains($0.id) }
-            for display in toPark where service.setEnabled(display.id, false).ok {
-                refreshDisplays()
-            }
+        let desired = Set(settings.desiredParkedDisplayIDs.compactMap { CGDirectDisplayID($0) })
+        let toPark = snap.displays.filter { $0.isConnected && desired.contains($0.id) }
+        for display in toPark where service.setEnabled(display.id, false).ok {
+            refreshDisplays()
         }
 
-        if autoDisconnectBuiltinOnExternal {
-            forceAutoDisconnectCheck = true
-        }
         scheduleEvaluation(after: 0.4)
     }
 
-    // MARK: - Automation rules & blackout guard
+    // MARK: - Safeguards
 
     private func scheduleEvaluation(after delay: TimeInterval, blackoutAttempt: Int = 0) {
         evaluateWork?.cancel()
@@ -375,62 +308,26 @@ final class AppModel: ObservableObject {
         if snap.connectedDisplays.isEmpty {
             let result = service.restoreAnyDisplay()
             if result.display != nil {
-                forceAutoDisconnectCheck = false
                 refreshDisplays()
                 rememberDesiredLayout()
-                lastExternalIDs = currentExternalIDs()
                 return
             }
             if blackoutAttempt < 5 {
                 scheduleEvaluation(after: 0.8, blackoutAttempt: blackoutAttempt + 1)
                 return
             }
-            forceAutoDisconnectCheck = false
             NSSound.beep()
             errorMessage = "没有亮着的显示屏，且无法自动恢复：\(result.outcome.message)"
             return
         }
 
-        let externalIDs = Set(snap.externals.filter(\.isConnected).map(\.id))
-
-        // 2. When every external display is gone, bring the built-in display back.
-        if let builtin = snap.builtin, !builtin.isConnected, externalIDs.isEmpty, autoRestoreBuiltinOnUnplug {
-            let outcome = service.setEnabled(builtin.id, true)
-            if outcome.ok {
-                forceAutoDisconnectCheck = false
+        // 2. With every external display gone, the built-in display must come
+        //    back on — otherwise the Mac would be left without a usable screen.
+        let hasExternal = snap.externals.contains(where: \.isConnected)
+        if !hasExternal, let builtin = snap.builtin, !builtin.isConnected {
+            if service.setEnabled(builtin.id, true).ok {
                 refreshDisplays()
                 rememberDesiredLayout()
-                lastExternalIDs = currentExternalIDs()
-                return
-            }
-        }
-
-        guard let builtin = snap.builtin else {
-            lastExternalIDs = externalIDs
-            forceAutoDisconnectCheck = false
-            return
-        }
-
-        let previous = lastExternalIDs
-        let newlyConnectedExternals = previous.map { externalIDs.subtracting($0) } ?? externalIDs
-        let shouldAutoDisconnect = autoDisconnectBuiltinOnExternal
-            && builtin.isConnected
-            && !externalIDs.isEmpty
-            && (forceAutoDisconnectCheck || !newlyConnectedExternals.isEmpty)
-
-        forceAutoDisconnectCheck = false
-        lastExternalIDs = externalIDs
-
-        // 3. A new external display arrived: disconnect the built-in display.
-        if shouldAutoDisconnect {
-            let outcome = service.setEnabled(builtin.id, false)
-            if outcome.ok {
-                refreshDisplays()
-                rememberDesiredLayout()
-                lastExternalIDs = currentExternalIDs()
-            } else {
-                NSSound.beep()
-                errorMessage = outcome.message
             }
         }
     }

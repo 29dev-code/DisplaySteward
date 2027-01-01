@@ -5,11 +5,12 @@ import SwiftUI
 
 /// AppKit application delegate.
 ///
-/// DisplaySteward is a plain single-window app (visible in the Dock, no menu
-/// bar item): launching it opens the main window with screens, scenes and
-/// automation options. Closing that window quits the app unless an automation
-/// rule is enabled — those rules are the only thing that needs the app to stay
-/// resident, and while resident the Dock icon brings the window back.
+/// DisplaySteward is a single-window app (visible in the Dock, no menu bar
+/// item): launching it opens the main window with the display cards. It always
+/// stays resident in the Dock after the window closes, because its built-in
+/// safeguards (restore the built-in display when no external is left, re-apply
+/// the layout after wake) have to keep running; the Dock icon brings the
+/// window back, and ⌘Q quits for real.
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let model = AppModel.shared
     private var mainWindow: NSWindow?
@@ -39,11 +40,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         AppModel.shared.shutdown()
     }
 
-    /// Closing the only window ends the app, unless a background automation
-    /// rule needs it to keep running. Displays stay exactly as configured.
+    /// Closing the window keeps the app resident in the Dock so the built-in
+    /// safeguards keep running. Displays stay exactly as configured.
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
-        guard !previewMode else { return false }
-        return !model.requiresBackgroundResident
+        false
     }
 
     /// Clicking the Dock icon while running in the background brings the

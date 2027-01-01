@@ -8,7 +8,7 @@ enum AppInfo {
     /// Marketing version from Info.plist (falls back to the source default when
     /// running outside a bundle, e.g. during development snapshots).
     static var version: String {
-        (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "2.1.0"
+        (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "2.2.0"
     }
 }
 

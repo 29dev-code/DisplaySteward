@@ -28,6 +28,8 @@ struct MainContentView: View {
     @ObservedObject var model: AppModel
 
     @State private var isCheckingUpdates = false
+    @State private var rescanFeedback = false
+    @State private var rescanResetWork: DispatchWorkItem?
 
     private var connectedCount: Int {
         model.displays.filter(\.isConnected).count
@@ -57,7 +59,6 @@ struct MainContentView: View {
 
                 VStack(alignment: .leading, spacing: 20) {
                     displaysSection
-                    automationSection
                     generalSection
                 }
                 .frame(width: WindowMetrics.columnWidth, alignment: .leading)
@@ -117,11 +118,18 @@ struct MainContentView: View {
             HStack(alignment: .center, spacing: 8) {
                 SectionLabel("显示器")
                 Spacer(minLength: 0)
-                Button("重新扫描") {
-                    model.rescan()
+                Button {
+                    triggerRescan()
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: rescanFeedback ? "checkmark" : "arrow.clockwise")
+                            .font(.system(size: 9.5, weight: .semibold))
+                        Text(rescanFeedback ? "已刷新" : "重新扫描")
+                    }
+                    .frame(minWidth: 50)
                 }
                 .buttonStyle(DSCapsuleButtonStyle(compact: true))
-                .help("重新读取显示屏与分辨率信息")
+                .help("重新读取显示屏与分辨率信息，并重新检查屏幕状态")
             }
 
             if model.displays.isEmpty {
@@ -152,28 +160,6 @@ struct MainContentView: View {
         .dsCard(connected: false)
     }
 
-    // MARK: Automation
-
-    private var automationSection: some View {
-        section("自动化") {
-            SettingToggleRow(
-                title: "连接外接屏时自动断开内建屏",
-                subtitle: "接入新的外接屏时自动断开内建屏。",
-                isOn: $model.autoDisconnectBuiltinOnExternal
-            )
-            SettingToggleRow(
-                title: "外接屏全部断开时恢复内建屏",
-                subtitle: "外接屏全部拔掉后自动点亮内建屏。",
-                isOn: $model.autoRestoreBuiltinOnUnplug
-            )
-            SettingToggleRow(
-                title: "睡眠唤醒后恢复屏幕设置",
-                subtitle: "唤醒后重新断开之前关闭的屏幕。",
-                isOn: $model.reapplySceneAfterWake
-            )
-        }
-    }
-
     // MARK: General
 
     private var generalSection: some View {
@@ -199,12 +185,29 @@ struct MainContentView: View {
             FooterLinkButton(title: "重置配置") {
                 confirmReset()
             }
-            .help("重新连接所有屏幕并关闭自动规则与登录项")
+            .help("重新连接所有屏幕并关闭登录时自动启动")
         }
         .font(.system(size: 11))
     }
 
     // MARK: Actions
+
+    /// Re-reads displays and gives immediate feedback on the button itself,
+    /// then rests back to "重新扫描" after a moment.
+    private func triggerRescan() {
+        model.rescan()
+        rescanResetWork?.cancel()
+        withAnimation(.easeOut(duration: 0.12)) {
+            rescanFeedback = true
+        }
+        let work = DispatchWorkItem {
+            withAnimation(.easeOut(duration: 0.2)) {
+                rescanFeedback = false
+            }
+        }
+        rescanResetWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.4, execute: work)
+    }
 
     private func checkForUpdates() {
         guard !isCheckingUpdates else { return }
@@ -242,7 +245,7 @@ struct MainContentView: View {
     private func confirmReset() {
         let alert = NSAlert()
         alert.messageText = "恢复默认配置？"
-        alert.informativeText = "将重新连接所有已断开的屏幕，并关闭全部自动规则与登录时自动启动。"
+        alert.informativeText = "将重新连接所有已断开的屏幕，并关闭登录时自动启动。"
         alert.addButton(withTitle: "取消")
         alert.addButton(withTitle: "重置")
         if alert.runModal() == .alertSecondButtonReturn {
