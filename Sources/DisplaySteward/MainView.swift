@@ -5,8 +5,8 @@ import SwiftUI
 // MARK: - Window metrics
 
 enum WindowMetrics {
-    static let windowWidth: CGFloat = 480
-    static let columnWidth: CGFloat = 392
+    static let windowWidth: CGFloat = 520
+    static let columnWidth: CGFloat = 432
 }
 
 // MARK: - Main window
@@ -27,6 +27,8 @@ struct MainWindowView: View {
 struct MainContentView: View {
     @ObservedObject var model: AppModel
 
+    @State private var isCheckingUpdates = false
+
     private var connectedCount: Int {
         model.displays.filter(\.isConnected).count
     }
@@ -38,37 +40,42 @@ struct MainContentView: View {
         )
     }
 
+    private var errorPresented: Binding<Bool> {
+        Binding(
+            get: { model.errorMessage != nil },
+            set: { if !$0 { model.errorMessage = nil } }
+        )
+    }
+
     var body: some View {
         HStack(spacing: 0) {
             Spacer(minLength: 0)
             VStack(spacing: 0) {
                 header
-                    .padding(.top, 20)
-                    .padding(.bottom, 16)
+                    .padding(.top, 22)
+                    .padding(.bottom, 18)
 
-                VStack(alignment: .leading, spacing: 17) {
-                    if let message = model.message {
-                        StatusBanner(message: message)
-                            .transition(.opacity.combined(with: .move(edge: .top)))
-                    }
-
-                    scenesSection
+                VStack(alignment: .leading, spacing: 20) {
                     displaysSection
                     automationSection
                     generalSection
                 }
                 .frame(width: WindowMetrics.columnWidth, alignment: .leading)
-                .animation(.easeInOut(duration: 0.2), value: model.message)
                 .animation(.easeInOut(duration: 0.22), value: model.displays)
 
                 footer
-                    .padding(.top, 18)
-                    .padding(.bottom, 16)
+                    .padding(.top, 22)
+                    .padding(.bottom, 18)
             }
             Spacer(minLength: 0)
         }
         .onAppear {
             model.refreshLaunchAtLoginState()
+        }
+        .alert("操作未完成", isPresented: errorPresented) {
+            Button("好", role: .cancel) {}
+        } message: {
+            Text(model.errorMessage ?? "")
         }
     }
 
@@ -90,33 +97,33 @@ struct MainContentView: View {
 
     private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(title)
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(.secondary)
-                .padding(.bottom, 4)
+            HStack(alignment: .center, spacing: 8) {
+                Text(title)
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                Spacer(minLength: 0)
+            }
+            .frame(minHeight: 22)
+            .padding(.bottom, 2)
             content()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    // MARK: Scenes
-
-    private var scenesSection: some View {
-        section("场景") {
-            HStack(spacing: 8) {
-                ForEach(BuiltinScene.allCases, id: \.rawValue) { scene in
-                    SceneTile(scene: scene, isActive: model.activeSceneID == scene.rawValue) {
-                        model.applyScene(scene)
-                    }
-                }
-            }
-        }
-    }
-
     // MARK: Displays
 
     private var displaysSection: some View {
-        section("显示器") {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .center, spacing: 8) {
+                SectionLabel("显示器")
+                Spacer(minLength: 0)
+                Button("重新扫描") {
+                    model.rescan()
+                }
+                .buttonStyle(DSCapsuleButtonStyle(compact: true))
+                .help("重新读取显示屏与分辨率信息")
+            }
+
             if model.displays.isEmpty {
                 emptyState
             } else {
@@ -126,8 +133,6 @@ struct MainContentView: View {
                     }
                 }
             }
-            quickActions
-                .padding(.top, 6)
         }
     }
 
@@ -141,35 +146,10 @@ struct MainContentView: View {
             Text("请检查显示器连接后重新扫描")
                 .font(.system(size: 11.5))
                 .foregroundStyle(.secondary)
-            Button("重新扫描") {
-                model.rescan()
-            }
-            .buttonStyle(DSCapsuleButtonStyle())
-            .padding(.top, 2)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 22)
         .dsCard(connected: false)
-    }
-
-    private var quickActions: some View {
-        HStack(spacing: 8) {
-            Button("断开其余屏幕") {
-                model.disconnectOthers()
-            }
-            .buttonStyle(DSCapsuleButtonStyle())
-            .disabled(connectedCount <= 1)
-            .opacity(connectedCount <= 1 ? 0.42 : 1)
-            .help(connectedCount <= 1 ? "只有一块屏幕亮着时无法继续断开" : "断开除主屏外的全部显示屏")
-
-            Spacer(minLength: 0)
-
-            Button("重新扫描") {
-                model.rescan()
-            }
-            .buttonStyle(DSCapsuleButtonStyle())
-            .help("重新读取显示屏与分辨率信息")
-        }
     }
 
     // MARK: Automation
@@ -178,37 +158,19 @@ struct MainContentView: View {
         section("自动化") {
             SettingToggleRow(
                 title: "连接外接屏时自动断开内建屏",
-                subtitle: "当新的外接显示器接入时，自动断开内建显示屏，仅保留外接屏。",
+                subtitle: "接入新的外接屏时自动断开内建屏。",
                 isOn: $model.autoDisconnectBuiltinOnExternal
             )
             SettingToggleRow(
                 title: "外接屏全部断开时恢复内建屏",
-                subtitle: "拔掉所有外接显示器后，自动点亮内建显示屏。",
+                subtitle: "外接屏全部拔掉后自动点亮内建屏。",
                 isOn: $model.autoRestoreBuiltinOnUnplug
             )
             SettingToggleRow(
-                title: "睡眠唤醒后重新应用场景",
-                subtitle: "唤醒后重新应用最近一次使用的场景预设，例如“仅外接屏”。",
+                title: "睡眠唤醒后恢复屏幕设置",
+                subtitle: "唤醒后重新断开之前关闭的屏幕。",
                 isOn: $model.reapplySceneAfterWake
             )
-            residencyNote
-                .padding(.top, 4)
-        }
-    }
-
-    private var residencyNote: some View {
-        HStack(alignment: .top, spacing: 6) {
-            Image(systemName: model.requiresBackgroundResident ? "circle.fill" : "circle")
-                .font(.system(size: 5.5, weight: .semibold))
-                .foregroundStyle(model.requiresBackgroundResident ? Color.primary.opacity(0.72) : Color.secondary.opacity(0.7))
-                .padding(.top, 4.5)
-            Text(model.requiresBackgroundResident
-                 ? "已开启自动规则：关闭窗口后应用会留在程序坞继续在后台运行，再次点击程序坞图标即可重新打开本窗口。"
-                 : "自动规则均未开启：关闭窗口即退出应用。已设置的屏幕状态会被保留，直到注销或重启。")
-                .font(.system(size: 11))
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
         }
     }
 
@@ -216,35 +178,99 @@ struct MainContentView: View {
 
     private var generalSection: some View {
         section("通用") {
-            SettingToggleRow(
-                title: "登录时自动启动",
-                subtitle: "登录 macOS 后自动启动 DisplaySteward；应用需位于“应用程序”文件夹。",
-                isOn: launchBinding
-            )
-            if let loginItemMessage = model.loginItemMessage {
-                Text(loginItemMessage)
-                    .font(.system(size: 11))
-                    .foregroundStyle(.orange)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.bottom, 4)
-            }
+            SettingToggleRow(title: "登录时自动启动", isOn: launchBinding)
         }
     }
 
     // MARK: Footer
 
     private var footer: some View {
-        VStack(spacing: 8) {
+        HStack(spacing: 6) {
             Text("版本 \(AppInfo.version) · MIT 许可")
-                .font(.system(size: 11))
                 .foregroundStyle(.tertiary)
-            Text("免费开源。断开仅对当前登录会话生效，重启或注销后自动恢复；关闭应用不会恢复已断开的屏幕。显示管理使用系统私有接口 CGSConfigureDisplayEnabled，不适用于 Mac App Store。")
-                .font(.system(size: 11))
+            Text("·")
                 .foregroundStyle(.tertiary)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(width: WindowMetrics.columnWidth)
+            FooterLinkButton(title: "检查更新", isEnabled: !isCheckingUpdates) {
+                checkForUpdates()
+            }
+            .help("到 GitHub 查看是否有新版本")
+            Text("·")
+                .foregroundStyle(.tertiary)
+            FooterLinkButton(title: "重置配置") {
+                confirmReset()
+            }
+            .help("重新连接所有屏幕并关闭自动规则与登录项")
         }
+        .font(.system(size: 11))
+    }
+
+    // MARK: Actions
+
+    private func checkForUpdates() {
+        guard !isCheckingUpdates else { return }
+        isCheckingUpdates = true
+        UpdateChecker.check { result in
+            isCheckingUpdates = false
+            presentUpdateResult(result)
+        }
+    }
+
+    private func presentUpdateResult(_ result: UpdateCheckResult) {
+        let alert = NSAlert()
+        switch result {
+        case .upToDate(let current):
+            alert.messageText = "已是最新版本"
+            alert.informativeText = "当前安装的是 DisplaySteward \(current)，已是最新版本。"
+            alert.addButton(withTitle: "好")
+            alert.runModal()
+        case .updateAvailable(let info):
+            alert.messageText = "发现新版本 \(info.version)"
+            alert.informativeText = "当前版本 \(AppInfo.version)，最新版本 \(info.version)。点击“前往下载”打开发布页面。"
+            alert.addButton(withTitle: "前往下载")
+            alert.addButton(withTitle: "稍后")
+            if alert.runModal() == .alertFirstButtonReturn {
+                NSWorkspace.shared.open(info.releaseURL)
+            }
+        case .failure(let reason):
+            alert.messageText = "检查更新失败"
+            alert.informativeText = "\(reason)\n\n请检查网络连接后重试。"
+            alert.addButton(withTitle: "好")
+            alert.runModal()
+        }
+    }
+
+    private func confirmReset() {
+        let alert = NSAlert()
+        alert.messageText = "恢复默认配置？"
+        alert.informativeText = "将重新连接所有已断开的屏幕，并关闭全部自动规则与登录时自动启动。"
+        alert.addButton(withTitle: "取消")
+        alert.addButton(withTitle: "重置")
+        if alert.runModal() == .alertSecondButtonReturn {
+            model.resetConfiguration()
+        }
+    }
+}
+
+// MARK: - Footer link
+
+private struct FooterLinkButton: View {
+    let title: String
+    var isEnabled = true
+    let action: () -> Void
+
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .foregroundStyle(hovering && isEnabled ? Color.primary.opacity(0.85) : Color.secondary)
+                .opacity(isEnabled ? 1 : 0.5)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!isEnabled)
+        .onHover { hovering = $0 }
+        .animation(.easeOut(duration: 0.12), value: hovering)
     }
 }
 
@@ -273,19 +299,17 @@ private struct DisplayCard: View {
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
             statusDot
-            VStack(alignment: .leading, spacing: 5) {
+            VStack(alignment: .leading, spacing: 6) {
                 nameRow
-                Text(display.isConnected ? display.currentModeLabel : "已断开")
-                    .font(.system(size: 11.5))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
                 if display.isConnected {
                     controlsRow
                 } else {
+                    Text("已断开")
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(.secondary)
                     Text("打开右侧开关即可重新连接")
                         .font(.system(size: 11))
                         .foregroundStyle(.secondary)
-                        .padding(.top, 1)
                 }
             }
             Spacer(minLength: 6)
@@ -338,7 +362,8 @@ private struct DisplayCard: View {
 
     private var controlsRow: some View {
         HStack(spacing: 6) {
-            ModeMenu(model: model, display: display)
+            ResolutionMenu(model: model, display: display)
+            RefreshRateMenu(model: model, display: display)
             if !display.isMain {
                 Button("设为主屏") {
                     model.setMain(display)
@@ -348,92 +373,134 @@ private struct DisplayCard: View {
             }
             Spacer(minLength: 0)
         }
-        .padding(.top, 1)
     }
 }
 
-// MARK: - Mode menu
+// MARK: - Resolution & refresh rate menus
 
-private struct ModeMenu: View {
+private struct ResolutionMenu: View {
     @ObservedObject var model: AppModel
     let display: DisplayInfo
 
+    var body: some View {
+        let groups = model.modeGroupsByDisplay[display.id] ?? []
+        let currentID = display.currentMode?.id
+        let currentGroup = groups.first { group in group.modes.contains { $0.id == currentID } }
+        let title = currentGroup?.title ?? display.currentMode?.resolutionLabel ?? "分辨率"
+
+        ChoiceMenuButton(title: title, systemImage: "aspectratio", isEnabled: !groups.isEmpty) {
+            groups.map { group in
+                ChoiceMenuButton.Item(title: group.title, isSelected: group.id == currentGroup?.id) {
+                    model.selectResolution(display, groupID: group.id)
+                }
+            }
+        }
+        .help("选择分辨率")
+    }
+}
+
+private struct RefreshRateMenu: View {
+    @ObservedObject var model: AppModel
+    let display: DisplayInfo
+
+    var body: some View {
+        let current = display.currentMode
+        let groups = model.modeGroupsByDisplay[display.id] ?? []
+        let currentGroup = groups.first { group in group.modes.contains { $0.id == current?.id } }
+        let modes = currentGroup?.modes ?? (current.map { [$0] } ?? [])
+        let title = current?.refreshLabel ?? "刷新率"
+
+        ChoiceMenuButton(title: title, systemImage: "clock", isEnabled: modes.count > 0) {
+            modes.map { mode in
+                ChoiceMenuButton.Item(title: mode.refreshLabel, isSelected: mode.id == current?.id) {
+                    model.selectRefreshRate(display, refreshRate: mode.refreshRate)
+                }
+            }
+        }
+        .help("选择刷新率")
+    }
+}
+
+// MARK: - Capsule popup menu button
+
+private struct ChoiceMenuButton: View {
+    struct Item {
+        let title: String
+        let isSelected: Bool
+        let action: () -> Void
+    }
+
+    let title: String
+    var systemImage: String? = nil
+    var isEnabled = true
+    let items: () -> [Item]
+
     @State private var hovering = false
     @State private var anchorBox = ViewAnchorBox()
-    @State private var actionHandler = ModeMenuActionHandler()
+    @State private var handler = ChoiceMenuHandler()
 
     var body: some View {
         Button {
             showMenu()
         } label: {
             HStack(spacing: 4) {
-                Image(systemName: "slider.horizontal.3")
-                    .font(.system(size: 9.5, weight: .semibold))
-                Text(display.currentMode?.shortLabel ?? "分辨率")
+                if let systemImage {
+                    Image(systemName: systemImage)
+                        .font(.system(size: 9.5, weight: .semibold))
+                }
+                Text(title)
                     .font(.system(size: 11.5, weight: .medium))
+                    .lineLimit(1)
                 Image(systemName: "chevron.down")
                     .font(.system(size: 7, weight: .semibold))
                     .opacity(0.55)
             }
-            .foregroundStyle(Color.primary.opacity(0.8))
+            .foregroundStyle(Color.primary.opacity(isEnabled ? (hovering ? 0.95 : 0.8) : 0.4))
             .padding(.horizontal, 8)
             .padding(.vertical, 4.5)
             .background(
                 Capsule(style: .continuous)
-                    .fill(Color.primary.opacity(hovering ? 0.10 : 0.065))
+                    .fill(Color.primary.opacity(hovering && isEnabled ? 0.10 : 0.065))
             )
             .contentShape(Capsule(style: .continuous))
         }
         .buttonStyle(.plain)
+        .disabled(!isEnabled)
         .onHover { hovering = $0 }
         .animation(.easeOut(duration: 0.12), value: hovering)
         .background(ViewAnchor { view in anchorBox.view = view })
-        .help("切换分辨率与刷新率")
     }
 
     private func showMenu() {
         guard let view = anchorBox.view else { return }
-        let groups = model.modeGroupsByDisplay[display.id] ?? []
-        let currentID = display.currentMode?.id
+        let choices = items()
+        guard !choices.isEmpty else { return }
 
         let menu = NSMenu()
         menu.autoenablesItems = false
-
-        if groups.isEmpty {
-            let item = NSMenuItem(title: "暂无可用模式", action: nil, keyEquivalent: "")
-            item.isEnabled = false
+        handler.actions = choices.map(\.action)
+        for (index, choice) in choices.enumerated() {
+            let item = NSMenuItem(
+                title: choice.title,
+                action: #selector(ChoiceMenuHandler.select(_:)),
+                keyEquivalent: ""
+            )
+            item.target = handler
+            item.tag = index
+            item.state = choice.isSelected ? .on : .off
             menu.addItem(item)
-        } else {
-            actionHandler.onSelect = { [weak model, display] modeID in
-                model?.setMode(display, modeID: modeID)
-            }
-            for group in groups {
-                let isCurrentGroup = group.modes.contains { $0.id == currentID }
-                let groupItem = NSMenuItem(
-                    title: isCurrentGroup ? "\(group.title)  ✓" : group.title,
-                    action: nil,
-                    keyEquivalent: ""
-                )
-                let submenu = NSMenu()
-                submenu.autoenablesItems = false
-                for mode in group.modes {
-                    let item = NSMenuItem(
-                        title: mode.refreshLabel,
-                        action: #selector(ModeMenuActionHandler.selectMode(_:)),
-                        keyEquivalent: ""
-                    )
-                    item.target = actionHandler
-                    item.representedObject = NSNumber(value: mode.id)
-                    item.state = (mode.id == currentID) ? .on : .off
-                    submenu.addItem(item)
-                }
-                groupItem.submenu = submenu
-                menu.addItem(groupItem)
-            }
         }
-
         // Top-left of the menu is placed at the bottom-left of the button.
         menu.popUp(positioning: nil, at: NSPoint(x: 0, y: 0), in: view)
+    }
+}
+
+private final class ChoiceMenuHandler: NSObject {
+    var actions: [() -> Void] = []
+
+    @objc func select(_ sender: NSMenuItem) {
+        guard sender.tag >= 0, sender.tag < actions.count else { return }
+        actions[sender.tag]()
     }
 }
 
@@ -452,14 +519,5 @@ private struct ViewAnchor: NSViewRepresentable {
 
     func updateNSView(_ nsView: NSView, context: Context) {
         onMake(nsView)
-    }
-}
-
-private final class ModeMenuActionHandler: NSObject {
-    var onSelect: ((Int32) -> Void)?
-
-    @objc func selectMode(_ sender: NSMenuItem) {
-        guard let number = sender.representedObject as? NSNumber else { return }
-        onSelect?(number.int32Value)
     }
 }

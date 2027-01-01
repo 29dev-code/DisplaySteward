@@ -10,19 +10,14 @@ import Foundation
 final class AppModel: ObservableObject {
     static let shared = AppModel()
 
-    struct StatusMessage: Equatable {
-        let text: String
-        let isError: Bool
-    }
-
     // MARK: - Published UI state
 
     @Published private(set) var displays: [DisplayInfo] = []
-    @Published private(set) var activeSceneID: String?
-    @Published private(set) var message: StatusMessage?
     @Published private(set) var modeGroupsByDisplay: [CGDirectDisplayID: [DisplayModeGroup]] = [:]
     @Published private(set) var launchAtLogin = false
-    @Published private(set) var loginItemMessage: String?
+    /// Set when an operation fails; the UI shows it as a modal alert so the
+    /// window layout never shifts.
+    @Published var errorMessage: String?
 
     /// Automation is opt-in. Each rule only runs while the app is alive, so
     /// turning any of them on is what keeps the app resident after its window
@@ -80,7 +75,6 @@ final class AppModel: ObservableObject {
     private var refreshWork: DispatchWorkItem?
     private var evaluateWork: DispatchWorkItem?
     private var wakeWork: DispatchWorkItem?
-    private var messageWork: DispatchWorkItem?
 
     private var workspaceObservers: [NSObjectProtocol] = []
 
@@ -101,6 +95,7 @@ final class AppModel: ObservableObject {
         started = true
 
         refreshDisplays()
+        rememberDesiredLayout()
         lastExternalIDs = currentExternalIDs()
         forceAutoDisconnectCheck = autoDisconnectBuiltinOnExternal && !currentExternalIDs().isEmpty
 
@@ -130,7 +125,6 @@ final class AppModel: ObservableObject {
         refreshWork?.cancel()
         evaluateWork?.cancel()
         wakeWork?.cancel()
-        messageWork?.cancel()
 
         let workspaceCenter = NSWorkspace.shared.notificationCenter
         for observer in workspaceObservers {
@@ -163,13 +157,10 @@ final class AppModel: ObservableObject {
 
     @discardableResult
     func refreshDisplays() -> DisplaySnapshot {
-        let snap = validatedScene(service.snapshot())
+        let snap = service.snapshot()
 
         if displays != snap.displays {
             displays = snap.displays
-        }
-        if activeSceneID != snap.activeSceneID {
-            activeSceneID = snap.activeSceneID
         }
 
         var groups: [CGDirectDisplayID: [DisplayModeGroup]] = [:]
@@ -182,39 +173,8 @@ final class AppModel: ObservableObject {
         return snap
     }
 
-    /// Drops a remembered scene once the actual display layout no longer
-    /// matches it (for example after a reboot restored every display).
-    private func validatedScene(_ snap: DisplaySnapshot) -> DisplaySnapshot {
-        guard let sceneID = snap.activeSceneID, let scene = BuiltinScene(rawValue: sceneID) else {
-            return snap
-        }
-        if Self.scene(scene, matches: snap.displays) {
-            return snap
-        }
-        service.stateStore.mutate { state in
-            if state.activeSceneID == sceneID {
-                state.activeSceneID = nil
-            }
-        }
-        return DisplaySnapshot(displays: snap.displays, activeSceneID: nil)
-    }
-
-    private static func scene(_ scene: BuiltinScene, matches displays: [DisplayInfo]) -> Bool {
-        let builtin = displays.first(where: \.isBuiltin)
-        let hasExternal = displays.contains { !$0.isBuiltin && $0.isConnected }
-        switch scene {
-        case .onlyExternal:
-            return builtin.map { !$0.isConnected } == true && hasExternal
-        case .extend:
-            return builtin?.isConnected == true && hasExternal
-        case .restore:
-            return !displays.isEmpty && displays.allSatisfy(\.isConnected)
-        }
-    }
-
     func rescan() {
         refreshDisplays()
-        showMessage("已重新扫描显示屏", isError: false)
     }
 
     // MARK: - User actions
@@ -225,27 +185,48 @@ final class AppModel: ObservableObject {
         }
     }
 
-    func applyScene(_ scene: BuiltinScene) {
-        performUserAction {
-            service.applyScene(scene)
-        }
-    }
-
     func setMain(_ display: DisplayInfo) {
         performUserAction {
             service.setMain(display.id)
         }
     }
 
-    func setMode(_ display: DisplayInfo, modeID: Int32) {
-        performUserAction {
-            service.setMode(display.id, modeID: modeID)
+    /// Switches the display to another resolution, keeping the current refresh
+    /// rate when the new resolution offers it.
+    func selectResolution(_ display: DisplayInfo, groupID: String) {
+        guard let groups = modeGroupsByDisplay[display.id],
+              let group = groups.first(where: { $0.id == groupID }),
+              !group.modes.isEmpty else { return }
+        let target: DisplayModeInfo?
+        if let currentRate = display.currentMode?.refreshRate,
+           let sameRate = group.modes.min(by: { abs($0.refreshRate - currentRate) < abs($1.refreshRate - currentRate) }) {
+            target = sameRate
+        } else {
+            target = group.modes.first
+        }
+        guard let target else { return }
+        if target.id != display.currentMode?.id {
+            performUserAction {
+                service.setMode(display.id, modeID: target.id)
+            }
         }
     }
 
-    func disconnectOthers() {
-        performUserAction {
-            service.disconnectAllExceptMain()
+    /// Switches the display to another refresh rate within the current resolution.
+    func selectRefreshRate(_ display: DisplayInfo, refreshRate: Double) {
+        guard let current = display.currentMode else { return }
+        let groups = modeGroupsByDisplay[display.id] ?? []
+        let group = groups.first { group in group.modes.contains { $0.id == current.id } }
+            ?? groups.first {
+                $0.width == current.width && $0.height == current.height
+                    && $0.pixelWidth == current.pixelWidth && $0.pixelHeight == current.pixelHeight
+            }
+        let modes = group?.modes ?? [current]
+        guard let target = modes.first(where: { abs($0.refreshRate - refreshRate) < 0.6 }) else { return }
+        if target.id != current.id {
+            performUserAction {
+                service.setMode(display.id, modeID: target.id)
+            }
         }
     }
 
@@ -257,28 +238,56 @@ final class AppModel: ObservableObject {
         forceAutoDisconnectCheck = false
 
         let outcome = action()
-        if !outcome.ok {
+        if outcome.ok {
+            errorMessage = nil
+        } else {
             NSSound.beep()
+            errorMessage = outcome.message
         }
-        showMessage(outcome.message, isError: !outcome.ok)
         refreshDisplays()
+        rememberDesiredLayout()
         lastExternalIDs = currentExternalIDs()
     }
 
-    private func showMessage(_ text: String, isError: Bool) {
-        let newMessage = StatusMessage(text: text, isError: isError)
-        message = newMessage
-        messageWork?.cancel()
-        let work = DispatchWorkItem { [weak self] in
-            guard let self, self.message == newMessage else { return }
-            self.message = nil
+    /// Restores the app to a clean default: every display lit, all automation
+    /// off, login item removed, and the remembered layout cleared.
+    func resetConfiguration() {
+        guard !isShuttingDown else { return }
+        evaluateWork?.cancel()
+        forceAutoDisconnectCheck = false
+
+        autoDisconnectBuiltinOnExternal = false
+        autoRestoreBuiltinOnUnplug = false
+        reapplySceneAfterWake = false
+
+        let outcome = service.restoreAll()
+        refreshDisplays()
+        settings.desiredParkedDisplayIDs = []
+        lastExternalIDs = currentExternalIDs()
+
+        if outcome.ok {
+            errorMessage = nil
+        } else {
+            NSSound.beep()
+            errorMessage = outcome.message
         }
-        messageWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + (isError ? 5.5 : 3.5), execute: work)
+
+        if launchAtLogin {
+            setLaunchAtLogin(false)
+        }
     }
 
     private func currentExternalIDs() -> Set<CGDirectDisplayID> {
         Set(displays.filter { !$0.isBuiltin && $0.isConnected }.map(\.id))
+    }
+
+    /// Records which displays are currently switched off, so the wake rule can
+    /// re-apply the same choice later.
+    private func rememberDesiredLayout() {
+        let parked = displays.filter { !$0.isConnected }.map { String($0.id) }.sorted()
+        if settings.desiredParkedDisplayIDs != parked {
+            settings.desiredParkedDisplayIDs = parked
+        }
     }
 
     // MARK: - Reconfiguration & wake
@@ -320,36 +329,24 @@ final class AppModel: ObservableObject {
         guard !isShuttingDown else { return }
         wakeWork?.cancel()
         let work = DispatchWorkItem { [weak self] in
-            self?.reapplyAfterWake(attempt: 0)
+            self?.reapplyAfterWake()
         }
         wakeWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 2.0, execute: work)
     }
 
-    private func reapplyAfterWake(attempt: Int) {
+    private func reapplyAfterWake() {
         guard !isShuttingDown else { return }
         let snap = refreshDisplays()
 
-        if reapplySceneAfterWake,
-           let sceneID = snap.activeSceneID,
-           let scene = BuiltinScene(rawValue: sceneID) {
-            let outcome = service.applyScene(scene)
-            if outcome.ok {
+        // Re-park every display the user had switched off that the system may
+        // have switched back on across sleep. `setEnabled` keeps the last-lit
+        // guard, so this can never turn everything dark.
+        if reapplySceneAfterWake {
+            let desired = Set(settings.desiredParkedDisplayIDs.compactMap { CGDirectDisplayID($0) })
+            let toPark = snap.displays.filter { $0.isConnected && desired.contains($0.id) }
+            for display in toPark where service.setEnabled(display.id, false).ok {
                 refreshDisplays()
-                lastExternalIDs = currentExternalIDs()
-                forceAutoDisconnectCheck = false
-                showMessage("唤醒后已重新应用「\(scene.title)」", isError: false)
-                return
-            }
-            // Displays often take a moment to come back after wake; retry .onlyExternal.
-            if scene == .onlyExternal && attempt < 2 {
-                wakeWork?.cancel()
-                let work = DispatchWorkItem { [weak self] in
-                    self?.reapplyAfterWake(attempt: attempt + 1)
-                }
-                wakeWork = work
-                DispatchQueue.main.asyncAfter(deadline: .now() + 2.0, execute: work)
-                return
             }
         }
 
@@ -377,11 +374,11 @@ final class AppModel: ObservableObject {
         // 1. Safety: never leave every real display dark.
         if snap.connectedDisplays.isEmpty {
             let result = service.restoreAnyDisplay()
-            if let restored = result.display {
+            if result.display != nil {
                 forceAutoDisconnectCheck = false
                 refreshDisplays()
+                rememberDesiredLayout()
                 lastExternalIDs = currentExternalIDs()
-                showMessage("没有亮着的显示屏，已自动点亮「\(restored.name)」", isError: false)
                 return
             }
             if blackoutAttempt < 5 {
@@ -389,7 +386,8 @@ final class AppModel: ObservableObject {
                 return
             }
             forceAutoDisconnectCheck = false
-            showMessage("没有亮着的显示屏，且无法自动恢复：\(result.outcome.message)", isError: true)
+            NSSound.beep()
+            errorMessage = "没有亮着的显示屏，且无法自动恢复：\(result.outcome.message)"
             return
         }
 
@@ -401,8 +399,8 @@ final class AppModel: ObservableObject {
             if outcome.ok {
                 forceAutoDisconnectCheck = false
                 refreshDisplays()
+                rememberDesiredLayout()
                 lastExternalIDs = currentExternalIDs()
-                showMessage("外接屏已全部断开，已自动恢复内建屏", isError: false)
                 return
             }
         }
@@ -428,10 +426,11 @@ final class AppModel: ObservableObject {
             let outcome = service.setEnabled(builtin.id, false)
             if outcome.ok {
                 refreshDisplays()
+                rememberDesiredLayout()
                 lastExternalIDs = currentExternalIDs()
-                showMessage("检测到外接显示器，已按自动规则断开内建屏", isError: false)
             } else {
-                showMessage(outcome.message, isError: true)
+                NSSound.beep()
+                errorMessage = outcome.message
             }
         }
     }
@@ -443,9 +442,6 @@ final class AppModel: ObservableObject {
         if launchAtLogin != enabled {
             launchAtLogin = enabled
         }
-        if LaunchAtLogin.requiresApproval {
-            loginItemMessage = "请在“系统设置 → 通用 → 登录项”中允许 DisplaySteward"
-        }
     }
 
     func setLaunchAtLogin(_ enabled: Bool) {
@@ -455,17 +451,17 @@ final class AppModel: ObservableObject {
             launchAtLogin = actual
             if enabled && !actual {
                 if LaunchAtLogin.requiresApproval {
-                    loginItemMessage = "请在“系统设置 → 通用 → 登录项”中允许 DisplaySteward"
+                    errorMessage = "请在“系统设置 → 通用 → 登录项”中允许 DisplaySteward"
                 } else {
-                    loginItemMessage = "登录项未能启用（\(LaunchAtLogin.currentDescription)）"
+                    errorMessage = "登录项未能启用（\(LaunchAtLogin.currentDescription)）"
                 }
             } else {
-                loginItemMessage = nil
+                errorMessage = nil
             }
         } catch {
             launchAtLogin = LaunchAtLogin.isEnabled
-            loginItemMessage = "无法更新登录项：\(error.localizedDescription)"
             NSSound.beep()
+            errorMessage = "无法更新登录项：\(error.localizedDescription)"
         }
     }
 

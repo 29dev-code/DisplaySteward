@@ -7,7 +7,7 @@
   </p>
   <p>
     macOS 13+ · Apple Silicon · MIT ·
-    <a href="https://github.com/29dev-code/DisplaySteward/releases/latest">v2.0.1</a>
+    <a href="https://github.com/29dev-code/DisplaySteward/releases/latest">v2.1.0</a>
   </p>
 </div>
 
@@ -20,11 +20,12 @@ DisplaySteward does a **soft disconnect**: a session-level CoreGraphics display 
 ## What's good about it
 
 - **Opens straight into the controls** — a plain single-window app: double-click and every switch is right there. No menu bar icon, no shortcuts to memorise.
-- **Any display, on or off** — built-in and external alike, one switch toggles a soft disconnect.
-- **Scene presets** — "Only external", "Extend", "Restore all" as three tiles.
+- **Any display, on or off** — built-in and external alike, one switch toggles a soft disconnect; any connected non-main display can be made the main display in one click.
+- **Resolution and refresh rate chosen separately** — two first-level pop-up menus; click and every option is right there, no nested submenus.
 - **Use it and leave** — close the window and the app quits; it does not need to run in the background. Disconnected screens stay off until logout or reboot.
-- **Automation rules (optional)** — disconnect the built-in display when an external one arrives; restore it when every external display is unplugged; re-apply the current scene after wake. Only when at least one rule is on does the app stay resident after its window closes.
+- **Automation rules (optional)** — disconnect the built-in display when an external one arrives; restore it when every external display is unplugged; re-disconnect previously closed displays after wake. Only when at least one rule is on does the app stay resident after its window closes.
 - **Never a black screen** — the last lit display cannot be disconnected; a crash/force-quit watchdog restores screens; an all-dark state is self-healed.
+- **Check for updates & reset** — the footer checks GitHub for a newer release, and resets everything (reconnect all displays, turn off every rule and launch at login) when you need a clean slate.
 
 ## Preview
 
@@ -61,23 +62,21 @@ DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer swift test --disable-sa
 
 Launching the app opens the main window (single window, scrollable and resizable):
 
-- **Scenes** — Only external / Extend / Restore all; the active one is highlighted.
-- **Display cards** — the switch on the right disconnects / reconnects; the pop-up menu picks resolution and refresh rate; connected non-main displays offer "Set as main".
-- **Disconnect others** — keep only the main display lit (the last-display guard still applies).
-- **Rescan** — manual refresh (hot-plug is detected automatically).
-- **Automation** — three optional rules, all off by default.
-- **Launch at login** — starts with macOS as a login item; the app must live in /Applications.
+- **Displays** — "Rescan" sits on the right of the section header (manual refresh; hot-plug is detected automatically). Each display gets a card: name with Main / Built-in / External / Mirrored badges, and the switch on the right disconnects / reconnects.
+  - Connected displays: two separate pill pop-up menus pick **resolution** and **refresh rate** (everything in one flat list, no submenus); connected non-main displays also offer "Set as main".
+  - Disconnected displays: the card stays in the list, dimmed, marked "Disconnected · flip the switch on the right to reconnect".
+- **Automation** — three optional rules, all off by default, each explained in one line.
+- **General** — Launch at login (a system login item; the app must live in /Applications).
+- **Footer** — version number, "Check for Updates" (queries the latest GitHub Release, compares versions and answers in a dialog; if newer, opens the release page) and "Reset Configuration" (after confirmation, reconnects every display and turns off all rules and launch at login).
 
-Disconnected displays stay in the list (dimmed) and can be switched back on at any time. Close the window with <kbd>⌘</kbd><kbd>W</kbd> or the close button.
+Errors (a failed action, or no lit display that could not be self-healed) appear in a system alert instead of an inline banner, so the layout never shifts. Close the window with <kbd>⌘</kbd><kbd>W</kbd> or the close button.
 
 ### Does it need to keep running in the background?
 
 No. The display configuration is held by the system for the current login session:
 
-- **With every automation rule off** (default): closing the window quits the app. Disconnected displays stay disconnected — nothing is restored. Reopen the app to adjust things or hit "Restore all".
+- **With every automation rule off** (default): closing the window quits the app. Disconnected displays stay disconnected — nothing is restored. Reopen the app to adjust things, flip the display's switch back on, or use "Reset Configuration" in the footer.
 - **With any automation rule on**: rules need a process to run them, so after the window closes the app stays in the Dock and keeps running in the background; click the Dock icon to reopen the window. Turn every rule off and closing the window quits again.
-
-The note at the bottom of the Automation section always shows which state you are in.
 
 ### Automation
 
@@ -85,17 +84,18 @@ The note at the bottom of the Automation section always shows which state you ar
 |---|---|---|
 | Disconnect built-in when an external display connects | Off | Disconnects the built-in display when a new external display arrives; turning it on with an external already attached applies immediately |
 | Restore built-in when all externals disconnect | Off | Lights the built-in display again once every external display is gone |
-| Re-apply scene after sleep/wake | Off | Re-applies the last scene (e.g. Only external) after wake, with retries |
+| Restore display setup after sleep/wake | Off | After wake, re-disconnects the displays that were closed (parked) before, with retries |
 
 Manual actions in the main window (e.g. switching the built-in display back on) are respected and do not re-trigger "auto disconnect".
 
 ## Safety
 
 - **Last lit display is protected** — its switch is disabled with a hint and cannot be toggled off.
-- **Closing / quitting keeps your setup** — closing the window or quitting never turns parked displays back on; reopen the app and use "Restore all" or the screen's own switch to bring them back.
+- **Closing / quitting keeps your setup** — closing the window or quitting never turns parked displays back on; reopen the app and flip the display's switch back on, or use "Reset Configuration" in the footer.
 - **Crash / force-quit watchdog** — the app launches a second instance of its own executable with `--watchdog <token>` (no UI) and holds its pipe; if the app disappears abnormally (crash, `kill -9`, force quit), the child sees EOF and restores the displays, then clears the state. A normal quit clears the token first, so the helper exits quietly without touching the screens.
 - **Blackout self-healing** — if no display is lit at all, it lights the built-in one first (then parked ones, then any other), retrying a few times.
-- **State file** — parked displays, active scene and cached names live in `~/Library/Application Support/DisplaySteward/state.json` (override with `DISPLAYSTEWARD_STATE_FILE`), shared by the app and its watchdog child.
+- **State file** — parked displays (including which ones were closed, used to restore after wake) and cached names live in `~/Library/Application Support/DisplaySteward/state.json` (override with `DISPLAYSTEWARD_STATE_FILE`), shared by the app and its watchdog child.
+- **Update check** — reads the latest Release tag through the GitHub API and compares it with the running version using semantic versioning. It only queries; it never downloads or installs anything, and sends no local information.
 
 ## Known limitations
 
@@ -107,8 +107,8 @@ Manual actions in the main window (e.g. switching the built-in display back on) 
 
 ## Development
 
-- `Sources/DisplayStewardCore` — core: display service, mode catalogue, state store, private API bridge, watchdog logic;
-- `Sources/DisplaySteward` — AppKit single-window app: SwiftUI main window (scenes, display cards, automation options), `SMAppService` login item, crash watchdog. The bundle holds a single executable: a normal launch starts the Dock/window app, `--watchdog <token>` turns it into the crash-recovery child process;
+- `Sources/DisplayStewardCore` — core: display service (enumeration, park/unpark, main display, modes), mode catalogue, state store, private API bridge, watchdog logic, semantic version comparison;
+- `Sources/DisplaySteward` — AppKit single-window app: SwiftUI main window (display cards, resolution / refresh-rate menus, automation and general options, footer update check / reset), `SMAppService` login item, update checker (`UpdateChecker`), crash watchdog. The bundle holds a single executable: a normal launch starts the Dock/window app, `--watchdog <token>` turns it into the crash-recovery child process;
 - `Tools/make_icon.swift` — generates `icon.png` and `Resources/AppIcon.icns`;
 - `Tests/DisplayStewardCoreTests` — unit tests.
 

@@ -249,3 +249,23 @@ final class WatchdogTests: XCTestCase {
         XCTAssertEqual(Watchdog.requestedToken(in: ["DisplaySteward", "--watchdog", token, "--extra"]), token)
     }
 }
+
+
+final class SemanticVersionTests: XCTestCase {
+    func testNewerPatchIsDetected() {
+        XCTAssertTrue(SemanticVersion.isNewer("2.1.0", than: "2.0.1"))
+        XCTAssertTrue(SemanticVersion.isNewer("v2.10.0", than: "2.9.9"))
+        XCTAssertTrue(SemanticVersion.isNewer("3.0", than: "2.9.9"))
+    }
+
+    func testSameOrOlderIsNotNewer() {
+        XCTAssertFalse(SemanticVersion.isNewer("2.1.0", than: "2.1.0"))
+        XCTAssertFalse(SemanticVersion.isNewer("v2.1.0", than: "2.1.0"))
+        XCTAssertFalse(SemanticVersion.isNewer("2.0.9", than: "2.0.10"))
+    }
+
+    func testSuffixAndWhitespaceAreIgnored() {
+        XCTAssertTrue(SemanticVersion.isNewer(" 2.2.0-beta.1 ", than: "2.1.9"))
+        XCTAssertEqual(SemanticVersion.components("v2.1.0+build 7"), [2, 1, 0])
+    }
+}
