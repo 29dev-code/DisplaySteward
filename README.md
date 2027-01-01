@@ -28,11 +28,6 @@ curl -fsSL https://cdn.jsdelivr.net/gh/29dev-code/DisplaySteward@main/scripts/in
 
 从源码构建：`./build.sh`（需完整 Xcode）。
 
-## 注意
-
-- 依赖私有接口 `CGSConfigureDisplayEnabled`，请勿与 BetterDisplay 等工具同时使用。
-- 仅支持 Apple Silicon。
-
 ## 许可
 
 [MIT](LICENSE) · 代码由 AI 编码助手（WorkBuddy）生成。
