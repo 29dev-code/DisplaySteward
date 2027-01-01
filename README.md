@@ -30,7 +30,6 @@ curl -fsSL https://cdn.jsdelivr.net/gh/29dev-code/DisplaySteward@main/scripts/in
 
 ## 注意
 
-- 软断开仅在当前登录会话有效，注销或重启后恢复。
 - 依赖私有接口 `CGSConfigureDisplayEnabled`，请勿与 BetterDisplay 等工具同时使用。
 - 仅支持 Apple Silicon。
 

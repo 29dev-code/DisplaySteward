@@ -30,7 +30,6 @@ Build from source: `./build.sh` (needs full Xcode).
 
 ## Notes
 
-- The soft disconnect only lasts for the current login session — a logout or reboot turns every display back on.
 - Relies on the private `CGSConfigureDisplayEnabled` API; do not run it alongside tools such as BetterDisplay.
 - Apple Silicon only.
 
