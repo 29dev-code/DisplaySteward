@@ -91,21 +91,6 @@ struct MainContentView: View {
         }
     }
 
-    private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .center, spacing: 8) {
-                Text(title)
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(.secondary)
-                Spacer(minLength: 0)
-            }
-            .frame(minHeight: 22)
-            .padding(.bottom, 2)
-            content()
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
     // MARK: Displays
 
     private var displaysSection: some View {
@@ -159,9 +144,7 @@ struct MainContentView: View {
     // MARK: General
 
     private var generalSection: some View {
-        section("通用") {
-            SettingToggleRow(title: "登录时自动启动", isOn: launchBinding)
-        }
+        SettingToggleRow(title: "登录时自动启动", isOn: launchBinding)
     }
 
     // MARK: Footer

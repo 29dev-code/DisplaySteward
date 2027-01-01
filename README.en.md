@@ -7,7 +7,7 @@
   </p>
   <p>
     macOS 13+ · Apple Silicon · MIT ·
-    <a href="https://github.com/29dev-code/DisplaySteward/releases/latest">v2.2.2</a>
+    <a href="https://github.com/29dev-code/DisplaySteward/releases/latest">v2.2.3</a>
   </p>
 </div>
 
@@ -65,7 +65,7 @@ Launching the app opens the main window (single window, scrollable and resizable
 - **Displays** — "Rescan" sits on the right of the section header: it re-reads displays and their mode lists, re-checks the display state right away (e.g. restores the built-in display immediately if the external one is gone) and briefly turns into "✓ Refreshed" as feedback (the button is disabled meanwhile). It is rarely needed — hot-plug is detected automatically. Each display gets a card: name with Main / Built-in / External / Mirrored badges, and the switch on the right disconnects / reconnects.
   - Connected displays: two separate pill pop-up menus pick **resolution** and **refresh rate** (everything in one flat list, no submenus); connected non-main displays also offer "Set as main".
   - Disconnected displays: the card stays in the list, dimmed, marked "Disconnected"; flip the switch on the right to reconnect.
-- **General** — Launch at login (a system login item; the app must live in /Applications).
+- **Launch at login** — a system login item switch; the app must live in /Applications.
 - **Footer** — version number and "Check for Updates" (queries the latest GitHub Release, compares versions and answers in a dialog; if newer, opens the release page).
 
 Errors (a failed action, or no lit display that could not be self-healed) appear in a system alert instead of an inline banner, so the layout never shifts. <kbd>⌘</kbd><kbd>W</kbd> or the close button closes the window (the app keeps running in the Dock); <kbd>⌘</kbd><kbd>Q</kbd> quits.
