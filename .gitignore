@@ -1,0 +1,19 @@
+# SwiftPM
+.build/
+Packages/**/.build/
+
+# 本地构建产物（build.sh 默认输出到 ~/Library/Caches/DisplaySteward）
+build/
+*.dmg
+*.zip
+
+# Xcode
+xcuserdata/
+*.xcuserstate
+DerivedData/
+
+# macOS
+.DS_Store
+
+# 项目内 AI 协作数据
+.workbuddy/

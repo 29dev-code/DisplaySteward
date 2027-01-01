@@ -1,0 +1,6 @@
+# 文档与截图不参与语言统计
+docs/** linguist-documentation
+
+# 图标资源不参与语言统计
+icon.png linguist-vendored
+Resources/** linguist-vendored
