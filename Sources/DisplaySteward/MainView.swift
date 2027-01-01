@@ -88,11 +88,6 @@ struct MainContentView: View {
             Text("DisplaySteward")
                 .font(.system(size: 22, weight: .semibold))
                 .padding(.top, 8)
-            Text("显示器管家 · 把不用的屏幕收起来，只留下正在用的那一块")
-                .font(.system(size: 12.5))
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-                .padding(.top, 3)
         }
     }
 
@@ -129,6 +124,7 @@ struct MainContentView: View {
                     .frame(minWidth: 50)
                 }
                 .buttonStyle(DSCapsuleButtonStyle(compact: true))
+                .disabled(rescanFeedback)
                 .help("重新读取显示屏与分辨率信息，并重新检查屏幕状态")
             }
 
@@ -180,12 +176,6 @@ struct MainContentView: View {
                 checkForUpdates()
             }
             .help("到 GitHub 查看是否有新版本")
-            Text("·")
-                .foregroundStyle(.tertiary)
-            FooterLinkButton(title: "重置配置") {
-                confirmReset()
-            }
-            .help("重新连接所有屏幕并关闭登录时自动启动")
         }
         .font(.system(size: 11))
     }
@@ -239,17 +229,6 @@ struct MainContentView: View {
             alert.informativeText = "\(reason)\n\n请检查网络连接后重试。"
             alert.addButton(withTitle: "好")
             alert.runModal()
-        }
-    }
-
-    private func confirmReset() {
-        let alert = NSAlert()
-        alert.messageText = "恢复默认配置？"
-        alert.informativeText = "将重新连接所有已断开的屏幕，并关闭登录时自动启动。"
-        alert.addButton(withTitle: "取消")
-        alert.addButton(withTitle: "重置")
-        if alert.runModal() == .alertSecondButtonReturn {
-            model.resetConfiguration()
         }
     }
 }
@@ -309,9 +288,6 @@ private struct DisplayCard: View {
                 } else {
                     Text("已断开")
                         .font(.system(size: 11.5))
-                        .foregroundStyle(.secondary)
-                    Text("打开右侧开关即可重新连接")
-                        .font(.system(size: 11))
                         .foregroundStyle(.secondary)
                 }
             }

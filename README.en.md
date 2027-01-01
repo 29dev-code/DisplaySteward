@@ -7,7 +7,7 @@
   </p>
   <p>
     macOS 13+ · Apple Silicon · MIT ·
-    <a href="https://github.com/29dev-code/DisplaySteward/releases/latest">v2.2.0</a>
+    <a href="https://github.com/29dev-code/DisplaySteward/releases/latest">v2.2.1</a>
   </p>
 </div>
 
@@ -25,7 +25,7 @@ DisplaySteward does a **soft disconnect**: a session-level CoreGraphics display 
 - **Stays ready in the Dock** — closing the window leaves the app running in the Dock (its built-in rules need a process to watch over things); click the Dock icon to reopen the window, and press <kbd>⌘</kbd><kbd>Q</kbd> to quit for real. Disconnected screens stay off until logout or reboot.
 - **The obvious things happen automatically, with nothing to configure** — the built-in display comes back when every external display is unplugged; displays closed earlier are re-disconnected after wake; plugging in an external display never turns the built-in one off behind your back — flip the switch yourself when you want it off.
 - **Never a black screen** — the last lit display cannot be disconnected; a crash/force-quit watchdog restores screens; an all-dark state is self-healed.
-- **Check for updates & reset** — the footer checks GitHub for a newer release, and resets everything (reconnect all displays, turn off launch at login) when you need a clean slate.
+- **Check for updates** — the footer checks GitHub for a newer release and offers a one-click jump to the release page.
 
 ## Preview
 
@@ -62,11 +62,11 @@ DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer swift test --disable-sa
 
 Launching the app opens the main window (single window, scrollable and resizable):
 
-- **Displays** — "Rescan" sits on the right of the section header: it re-reads displays and their mode lists, re-checks the display state right away (e.g. restores the built-in display immediately if the external one is gone) and briefly turns into "✓ Refreshed" as feedback. It is rarely needed — hot-plug is detected automatically. Each display gets a card: name with Main / Built-in / External / Mirrored badges, and the switch on the right disconnects / reconnects.
+- **Displays** — "Rescan" sits on the right of the section header: it re-reads displays and their mode lists, re-checks the display state right away (e.g. restores the built-in display immediately if the external one is gone) and briefly turns into "✓ Refreshed" as feedback (the button is disabled meanwhile). It is rarely needed — hot-plug is detected automatically. Each display gets a card: name with Main / Built-in / External / Mirrored badges, and the switch on the right disconnects / reconnects.
   - Connected displays: two separate pill pop-up menus pick **resolution** and **refresh rate** (everything in one flat list, no submenus); connected non-main displays also offer "Set as main".
-  - Disconnected displays: the card stays in the list, dimmed, marked "Disconnected · flip the switch on the right to reconnect".
+  - Disconnected displays: the card stays in the list, dimmed, marked "Disconnected"; flip the switch on the right to reconnect.
 - **General** — Launch at login (a system login item; the app must live in /Applications).
-- **Footer** — version number, "Check for Updates" (queries the latest GitHub Release, compares versions and answers in a dialog; if newer, opens the release page) and "Reset Configuration" (after confirmation, reconnects every display and turns off launch at login).
+- **Footer** — version number and "Check for Updates" (queries the latest GitHub Release, compares versions and answers in a dialog; if newer, opens the release page).
 
 Errors (a failed action, or no lit display that could not be self-healed) appear in a system alert instead of an inline banner, so the layout never shifts. <kbd>⌘</kbd><kbd>W</kbd> or the close button closes the window (the app keeps running in the Dock); <kbd>⌘</kbd><kbd>Q</kbd> quits.
 
@@ -75,7 +75,7 @@ Errors (a failed action, or no lit display that could not be self-healed) appear
 Yes — after you close the window the app stays in the Dock, because the built-in behaviours below need something running to watch over them. The display configuration itself is held by the system for the current login session, so quitting or keeping the app closed never changes the parked screens:
 
 - **Close the window**: the window goes away, the app stays in the Dock; click the Dock icon to reopen it. Disconnected screens stay disconnected.
-- **Quit (<kbd>⌘</kbd><kbd>Q</kbd>)**: the process exits and the watchdog exits quietly with it, without touching the screens; launch the app again to adjust things or use "Reset Configuration" in the footer.
+- **Quit (<kbd>⌘</kbd><kbd>Q</kbd>)**: the process exits and the watchdog exits quietly with it, without touching the screens; launch the app again to adjust things.
 
 ### Built-in behaviour (always on, nothing to configure)
 
@@ -90,7 +90,7 @@ Yes — after you close the window the app stays in the Dock, because the built-
 ## Safety
 
 - **Last lit display is protected** — its switch is disabled with a hint and cannot be toggled off.
-- **Closing / quitting keeps your setup** — closing the window or quitting never turns parked displays back on; reopen the app and flip the display's switch back on, or use "Reset Configuration" in the footer.
+- **Closing / quitting keeps your setup** — closing the window or quitting never turns parked displays back on; reopen the app and flip the switch on the display's card back on.
 - **Crash / force-quit watchdog** — the app launches a second instance of its own executable with `--watchdog <token>` (no UI) and holds its pipe; if the app disappears abnormally (crash, `kill -9`, force quit), the child sees EOF and restores the displays, then clears the state. A normal quit clears the token first, so the helper exits quietly without touching the screens.
 - **Blackout self-healing** — if no display is lit at all, it lights the built-in one first (then parked ones, then any other), retrying a few times.
 - **State file** — parked displays (including which ones were closed, used to restore after wake) and cached names live in `~/Library/Application Support/DisplaySteward/state.json` (override with `DISPLAYSTEWARD_STATE_FILE`), shared by the app and its watchdog child.
@@ -107,7 +107,7 @@ Yes — after you close the window the app stays in the Dock, because the built-
 ## Development
 
 - `Sources/DisplayStewardCore` — core: display service (enumeration, park/unpark, main display, modes), mode catalogue, state store, private API bridge, watchdog logic, semantic version comparison;
-- `Sources/DisplaySteward` — AppKit single-window app: SwiftUI main window (display cards, resolution / refresh-rate menus, general options, footer update check / reset), `SMAppService` login item, update checker (`UpdateChecker`), crash watchdog. The bundle holds a single executable: a normal launch starts the Dock-resident window app, `--watchdog <token>` turns it into the crash-recovery child process;
+- `Sources/DisplaySteward` — AppKit single-window app: SwiftUI main window (display cards, resolution / refresh-rate menus, general options, footer update check), `SMAppService` login item, update checker (`UpdateChecker`), crash watchdog. The bundle holds a single executable: a normal launch starts the Dock-resident window app, `--watchdog <token>` turns it into the crash-recovery child process;
 - `Tools/make_icon.swift` — generates `icon.png` and `Resources/AppIcon.icns`;
 - `Tests/DisplayStewardCoreTests` — unit tests.
 

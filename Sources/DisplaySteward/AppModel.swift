@@ -197,28 +197,6 @@ final class AppModel: ObservableObject {
         rememberDesiredLayout()
     }
 
-    /// Restores the app to a clean default: every display lit, login item
-    /// removed, and the remembered layout cleared.
-    func resetConfiguration() {
-        guard !isShuttingDown else { return }
-        evaluateWork?.cancel()
-
-        if launchAtLogin {
-            setLaunchAtLogin(false)
-        }
-
-        let outcome = service.restoreAll()
-        refreshDisplays()
-        settings.desiredParkedDisplayIDs = []
-
-        if outcome.ok {
-            errorMessage = nil
-        } else {
-            NSSound.beep()
-            errorMessage = outcome.message
-        }
-    }
-
     /// Records which displays are currently switched off, so the wake rule can
     /// re-apply the same choice later.
     private func rememberDesiredLayout() {

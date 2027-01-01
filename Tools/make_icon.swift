@@ -65,11 +65,11 @@ func makeIcon(pixelSize: Int) -> NSBitmapImageRep? {
 
     // The glyph is designed in its own 0..1 box and then scaled about its
     // optical centre, leaving generous breathing room inside the squircle
-    // (about 12% of the canvas on the left/right, 19% top/bottom).
-    let glyphScale: CGFloat = 0.86
+    // (about 22% of the canvas on the left/right, 27% top/bottom).
+    let glyphScale: CGFloat = 0.76
     let glyphCenter = CGPoint(x: 0.5035, y: 0.5235)
-    let glyphLineWidth: CGFloat = 0.038
-    let ghostLineWidth: CGFloat = 0.0255
+    let glyphLineWidth: CGFloat = 0.035
+    let ghostLineWidth: CGFloat = 0.0235
 
     func glyph(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, _ radius: CGFloat) -> NSBezierPath {
         let cx = 0.5 + (x + w / 2 - glyphCenter.x) * glyphScale
