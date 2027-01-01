@@ -129,7 +129,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Renders the main window content in a regular window for visual
     /// inspection during development.
     private func showPreviewWindow(mode: String) {
-        let hosting = NSHostingView(rootView: MainContentView(model: AppModel.shared).background(Color(nsColor: .windowBackgroundColor)))
+        let hosting = NSHostingView(rootView: MainContentView(model: AppModel.shared)
+            .frame(width: WindowMetrics.windowWidth)
+            .background(Color(nsColor: .windowBackgroundColor)))
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: WindowMetrics.windowWidth, height: 600),
             styleMask: [.titled, .closable],

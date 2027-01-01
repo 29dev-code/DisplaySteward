@@ -63,25 +63,41 @@ func makeIcon(pixelSize: Int) -> NSBitmapImageRep? {
 
     let white = NSColor.white
 
+    // The glyph is designed in its own 0..1 box and then scaled about its
+    // optical centre, leaving generous breathing room inside the squircle
+    // (about 12% of the canvas on the left/right, 19% top/bottom).
+    let glyphScale: CGFloat = 0.86
+    let glyphCenter = CGPoint(x: 0.5035, y: 0.5235)
+    let glyphLineWidth: CGFloat = 0.038
+    let ghostLineWidth: CGFloat = 0.0255
+
+    func glyph(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, _ radius: CGFloat) -> NSBezierPath {
+        let cx = 0.5 + (x + w / 2 - glyphCenter.x) * glyphScale
+        let cy = 0.5 + (y + h / 2 - glyphCenter.y) * glyphScale
+        let width = w * glyphScale
+        let height = h * glyphScale
+        return rounded(cx - width / 2, cy - height / 2, width, height, radius * glyphScale)
+    }
+
     // MARK: Parked display (dim outline only)
 
-    let ghostScreen = rounded(0.135, 0.505, 0.40, 0.30, 0.062)
+    let ghostScreen = glyph(0.135, 0.505, 0.40, 0.30, 0.062)
     white.withAlphaComponent(0.36).setStroke()
-    ghostScreen.lineWidth = s * 0.028
+    ghostScreen.lineWidth = s * ghostLineWidth
     ghostScreen.stroke()
 
     // MARK: Lit display (bright outline, faint glass fill, solid stand)
 
-    let screen = rounded(0.325, 0.36, 0.54, 0.335, 0.07)
+    let screen = glyph(0.325, 0.36, 0.54, 0.335, 0.07)
     white.withAlphaComponent(0.10).setFill()
     screen.fill()
     white.setStroke()
-    screen.lineWidth = s * 0.042
+    screen.lineWidth = s * glyphLineWidth
     screen.stroke()
 
     white.setFill()
-    rounded(0.552, 0.276, 0.086, 0.105, 0.0).fill()          // neck
-    rounded(0.4525, 0.228, 0.285, 0.052, 0.026).fill()       // base pill
+    glyph(0.552, 0.276, 0.086, 0.105, 0.0).fill()           // neck
+    glyph(0.4525, 0.228, 0.285, 0.052, 0.026).fill()        // base pill
 
     NSGraphicsContext.restoreGraphicsState()
     return rep
